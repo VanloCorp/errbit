@@ -38,6 +38,15 @@ module Errbit
       app.notify_on_errs = attrs["notify_on_errs"] unless attrs["notify_on_errs"].nil?
       app.email_at_notices = attrs["email_at_notices"] if attrs["email_at_notices"].present?
 
+      # VLO-2195: point the app's webhook at the Vanlo alert receiver. 0 means
+      # every notice, so repeats thread under the receiver's one parent per group.
+      if (service = attrs["notification_service"]).is_a?(Hash)
+        app.notification_service = NotificationServices::WebhookService.new(
+          api_token: service["url"],
+          notify_at_notices: Array(service["notify_at_notices"] || [0])
+        )
+      end
+
       Array(attrs["watchers"]).each do |email|
         next if app.watchers.any? { |watcher| watcher.email == email }
 

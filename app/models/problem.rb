@@ -32,8 +32,11 @@ class Problem
   field :messages, type: Hash, default: {}
   field :hosts, type: Hash, default: {}
   field :comments_count, type: Integer, default: 0
+  # Set by the Airbrake history migration so a rerun finds the group it wrote.
+  field :airbrake_group_id, type: String
 
   index app_id: 1
+  index({airbrake_group_id: 1}, {unique: true, sparse: true})
   index app_name: 1
   index message: 1
   index first_notice_at: 1
