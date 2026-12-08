@@ -1,0 +1,49 @@
+# frozen_string_literal: true
+
+require "json"
+
+module Errbit
+  # Turns the ERRBIT_APPS environment variable into the apps Errbit should have,
+  # so a container starts configured with no setup UI. Applied on every boot and
+  # idempotent: an app is matched by name and updated, never duplicated.
+  class AppProvisioner
+    def self.apply(raw)
+      new(raw).apply
+    end
+
+    def initialize(raw)
+      @raw = raw
+    end
+
+    # @return [Array<App>] the apps this run created or updated
+    def apply
+      return [] if @raw.nil? || @raw.strip.empty?
+
+      attrs_list = JSON.parse(@raw)
+      raise ArgumentError, "ERRBIT_APPS must be a JSON array of app objects" unless attrs_list.is_a?(Array)
+
+      attrs_list.map { |attrs| provision(attrs) }
+    end
+
+    private
+
+    def provision(attrs)
+      name = attrs["name"].to_s
+      raise ArgumentError, "every ERRBIT_APPS entry needs a name" if name.strip.empty?
+
+      app = App.find_or_initialize_by(name: name)
+      app.api_key = attrs["api_key"] if attrs["api_key"].present?
+      app.notify_on_errs = attrs["notify_on_errs"] unless attrs["notify_on_errs"].nil?
+      app.email_at_notices = attrs["email_at_notices"] if attrs["email_at_notices"].present?
+
+      Array(attrs["watchers"]).each do |email|
+        next if app.watchers.any? { |watcher| watcher.email == email }
+
+        app.watchers.build(email: email)
+      end
+
+      app.save!
+      app
+    end
+  end
+end

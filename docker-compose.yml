@@ -1,11 +1,49 @@
-volumes:
-  errbit_mongodb_data:
-    external: true
+# Errbit next to the prod Sidekiq host's own compose file (background.yml.j2).
+#
+# This is its own compose project with its own network, so it never changes the
+# Sidekiq containers' addresses, logging or restart policy. Bring it up beside
+# them with `docker compose -f docker-compose.yml up -d`; see DOCKER.md.
+name: errbit
 
 services:
   mongo:
-    image: "mongo:9.0"
-    ports:
-      - "27017:27017"
+    image: mongo:9.0
+    restart: unless-stopped
+    # Keep Mongo's WiredTiger cache small so the container stays inside its cap.
+    command: ["--wiredTigerCacheSizeGB", "0.25"]
+    # Errbit's data lives here. The named volume is what survives a container
+    # restart and a host reboot.
     volumes:
-      - "errbit_mongodb_data:/data/db:rw"
+      - errbit_mongodb_data:/data/db
+    # Memory caps, stated in DOCKER.md.
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ ping: 1 }).ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  errbit:
+    build: .
+    image: vanlocorp/errbit:${ERRBIT_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      MONGO_URL: ${MONGO_URL:-mongodb://mongo:27017/errbit}
+    ports:
+      # The only host port this project publishes. Pick a free one with
+      # ERRBIT_HTTP_PORT; the Sidekiq containers are untouched.
+      - "${ERRBIT_HTTP_PORT:-8080}:80"
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  errbit_mongodb_data:

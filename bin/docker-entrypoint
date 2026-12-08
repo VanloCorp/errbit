@@ -5,4 +5,44 @@ if [ -z "${LD_PRELOAD+x}" ] && [ -f /usr/lib/*/libjemalloc.so.2 ]; then
   export LD_PRELOAD="$(echo /usr/lib/*/libjemalloc.so.2)"
 fi
 
+# Apply the image's configuration before the web server takes traffic. The admin
+# account, app(s), API keys and notification settings all come from the
+# environment, so a clean host needs no setup UI. Set ERRBIT_SKIP_BOOTSTRAP=1 to
+# start an already-provisioned host without re-running it.
+bootstrap() {
+  if [ "${ERRBIT_SKIP_BOOTSTRAP:-0}" = "1" ]; then
+    echo "docker-entrypoint: ERRBIT_SKIP_BOOTSTRAP=1, skipping bootstrap"
+    return 0
+  fi
+
+  echo "docker-entrypoint: waiting for MongoDB"
+  local attempt
+  for attempt in $(seq 1 "${ERRBIT_MONGO_WAIT_SECONDS:-60}"); do
+    if bundle exec rails runner \
+      'abort "mongo down" unless Mongoid.default_client.command(ping: 1).first["ok"] == 1' \
+      >/dev/null 2>&1; then
+      echo "docker-entrypoint: provisioning Errbit"
+      bundle exec rails errbit:bootstrap
+      return $?
+    fi
+    sleep 1
+  done
+
+  echo "docker-entrypoint: MongoDB did not become reachable" >&2
+  return 1
+}
+
+# Provision only when the container starts the web server, never for a one-off
+# rake task or console.
+case "${1:-}" in
+  ./bin/thrust | bin/thrust)
+    bootstrap
+    ;;
+  ./bin/rails | bin/rails)
+    if [ "${2:-}" = "server" ]; then
+      bootstrap
+    fi
+    ;;
+esac
+
 exec "${@}"

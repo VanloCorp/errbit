@@ -1,0 +1,169 @@
+# Running Errbit beside the prod Sidekiq host
+
+This image starts fully configured from its environment: the admin account, the
+app(s) with their API keys, and their notification settings are all applied at
+boot, so a clean host needs no setup UI and no clicking through.
+
+The two services in `docker-compose.yml` are Errbit and MongoDB. They run as
+their own compose project (`errbit`) on their own network, next to whatever
+else the host runs (the prod Sidekiq's `background.yml.j2` is a separate
+compose file and is not modified by this one). The only host port this project
+publishes is the HTTP port below; no Sidekiq container's address, logging or
+restart policy is touched.
+
+## Start, stop and upgrade
+
+```bash
+cp .env.default .env          # then fill in the secrets below
+docker compose up -d --build  # start (builds the image)
+docker compose ps             # check both services are healthy
+docker compose logs -f errbit # follow Errbit's log
+docker compose stop           # stop both services
+docker compose down           # stop and remove the containers (the data volume stays)
+docker compose up -d --build  # upgrade: pull the new source, then rebuild and restart
+```
+
+Data is kept in the named volume `errbit_errbit_mongodb_data` (mounted at
+MongoDB's `/data/db`). It survives `docker compose down`, a container restart
+and a host reboot; `docker compose down -v` is what deletes it. A host reboot
+keeps Errbit up only when the Docker daemon is enabled to start on boot
+(`systemctl enable docker`).
+
+## Resource caps
+
+The compose file caps each container at **1 GiB** of memory (`mem_limit: 1g`),
+and MongoDB's WiredTiger cache at **0.25 GiB**
+(`--wiredTigerCacheSizeGB 0.25`). Two containers, so the pair is capped at
+**2 GiB**. Both are stated in `docker-compose.yml` and are what the ticket asks
+the README to name.
+
+## Provisioning from the environment
+
+On start the entrypoint waits for MongoDB, then runs `rails errbit:bootstrap`
+(`db:seed` + `db:mongoid:create_indexes`) before the web server takes traffic.
+Both are idempotent: a restart updates the same app and admin in place.
+
+### `ERRBIT_APPS`
+
+A JSON array of the apps Errbit should have. Each entry is applied on every
+boot; an existing app is matched by `name` and updated, never duplicated.
+
+```json
+[
+  {
+    "name": "Vanlo",
+    "api_key": "the-errbit-api-key-airbrake-ruby-sends",
+    "notify_on_errs": true,
+    "email_at_notices": [1, 10, 100],
+    "watchers": ["backend@example.com"]
+  }
+]
+```
+
+| Key | Meaning |
+| --- | --- |
+| `name` | The app's name in Errbit. Required; the matching key. |
+| `api_key` | The API key airbrake-ruby sends. Omit to let Errbit generate one (printed in the log). |
+| `notify_on_errs` | Whether Errbit emails watchers on a new notice. |
+| `email_at_notices` | Notice counts at which to email, e.g. `[1, 10, 100]`. |
+| `watchers` | Email addresses that receive notifications for this app. |
+
+The admin account is created from `ERRBIT_ADMIN_USER`, `ERRBIT_ADMIN_EMAIL` and
+`ERRBIT_ADMIN_PASSWORD`. The password is written only when the user is created
+(or when `ERRBIT_ADMIN_PASSWORD` is set on a later boot), so a restart never
+resets it.
+
+## Environment variables
+
+Environment variables are read from the container's environment. `.env` is
+passed in by compose (`env_file`); for a bare `docker run`, pass
+`--env-file .env`. Values not set fall back to `.env.default` or the app's
+defaults. The full upstream reference is `docs/configuration.md`.
+
+### Image and provisioning
+
+| Variable | Purpose |
+| --- | --- |
+| `ERRBIT_APPS` | JSON array of apps to provision at boot (see above). |
+| `ERRBIT_ADMIN_USER` | Initial admin username. |
+| `ERRBIT_ADMIN_EMAIL` | Initial admin email. |
+| `ERRBIT_ADMIN_PASSWORD` | Initial admin password (generated and printed when unset at creation). |
+| `ERRBIT_SKIP_BOOTSTRAP` | `1` starts the server without running the bootstrap. |
+| `ERRBIT_MONGO_WAIT_SECONDS` | Seconds to wait for MongoDB before giving up (default `60`). |
+| `ERRBIT_HTTP_PORT` | Host port the UI is published on (compose only, default `8080`). |
+| `ERRBIT_TAG` | Image tag to build/pull (compose only, default `latest`). |
+
+### Rails, Puma and Thruster
+
+| Variable | Purpose |
+| --- | --- |
+| `RAILS_ENV` | `production` in the container. |
+| `RAILS_LOG_LEVEL` | Log level in production (default `info`). |
+| `SECRET_KEY_BASE` | Secret for signed cookies. Required in production. |
+| `RAILS_MAX_THREADS` | Puma threads (default `3`; the Errbit team suggests `2`). |
+| `WEB_CONCURRENCY` | Puma workers (only if you customize the Puma config). |
+| `PORT` | Port Puma listens on (the image serves through Thruster on `80`). |
+| `THRUSTER_TLS_DOMAIN` | Domain Thruster requests a certificate for. |
+
+### Database
+
+| Variable | Purpose |
+| --- | --- |
+| `MONGO_URL` | MongoDB connection URI. Also accepted as `MONGODB_URI`, `MONGOLAB_URI`, `MONGOHQ_URL` or `MONGODB_URL` (the first set wins). |
+
+### Errbit behaviour
+
+| Variable | Purpose |
+| --- | --- |
+| `ERRBIT_HOST` | Hostname used to build links back to Errbit. |
+| `ERRBIT_CONFIRM_ERR_ACTIONS` | Confirm destructive error actions. |
+| `CONFIRM_RESOLVE_ERR` | Confirm resolve actions. |
+| `ERRBIT_USER_HAS_USERNAME` | Require a username on users. |
+| `ERRBIT_USE_GRAVATAR` | Use Gravatar for avatars. |
+| `ERRBIT_GRAVATAR_DEFAULT` | Gravatar default image. |
+| `ERRBIT_DISABLE_FORCE_SSL` | Do not force SSL. |
+| `ALLOW_COMMENTS_WITH_ISSUE_TRACKER` | Allow comments when an issue tracker is configured. |
+| `ERRBIT_LOG_LOCATION` | `STDOUT` for container logging. |
+| `ERRBIT_PROBLEM_DESTROY_AFTER_DAYS` | Destroy resolved problems older than this. |
+| `DEVISE_MODULES` | Devise modules to enable. |
+
+### Email notifications
+
+| Variable | Purpose |
+| --- | --- |
+| `ERRBIT_EMAIL_FROM` | From address for notification mail. |
+| `ERRBIT_EMAIL_AT_NOTICES` | Default notice counts that trigger an email. |
+| `ERRBIT_PER_APP_EMAIL_AT_NOTICES` | Allow per-app notice counts. |
+| `ERRBIT_NOTIFY_AT_NOTICES` | Default notification threshold. |
+| `ERRBIT_PER_APP_NOTIFY_AT_NOTICES` | Allow per-app notification thresholds. |
+| `EMAIL_DELIVERY_METHOD` | `smtp` or `sendmail`. |
+| `SMTP_SERVER` | SMTP host. |
+| `SMTP_PORT` | SMTP port. |
+| `SMTP_AUTHENTICATION` | SMTP auth type. |
+| `SMTP_ENABLE_STARTTLS_AUTO` | Use STARTTLS. |
+| `SMTP_OPENSSL_VERIFY_MODE` | OpenSSL verify mode. |
+| `SMTP_USERNAME` / `SENDGRID_USERNAME` | SMTP username. |
+| `SMTP_PASSWORD` / `SENDGRID_PASSWORD` | SMTP password. |
+| `SMTP_DOMAIN` / `SENDGRID_DOMAIN` | SMTP HELO domain. |
+| `SENDMAIL_LOCATION` | `sendmail` binary path. |
+| `SENDMAIL_ARGUMENTS` | Arguments for sendmail. |
+
+### Sign-in providers
+
+| Variable | Purpose |
+| --- | --- |
+| `GITHUB_AUTHENTICATION` | Enable GitHub sign-in. |
+| `GITHUB_CLIENT_ID` | GitHub OAuth app client id. |
+| `GITHUB_SECRET` | GitHub OAuth app secret. |
+| `GITHUB_ORG_ID` | Restrict sign-in to members of a GitHub org. |
+| `GITHUB_ACCESS_SCOPE` | GitHub OAuth scopes. |
+| `GITHUB_URL` | GitHub base URL. |
+| `GITHUB_API_URL` | GitHub API URL. |
+| `GITHUB_SITE_TITLE` | Label for the GitHub sign-in button. |
+| `GOOGLE_AUTHENTICATION` | Enable Google sign-in. |
+| `GOOGLE_AUTO_PROVISION` | Create users on first Google sign-in. |
+| `GOOGLE_CLIENT_ID` | Google OAuth client id. |
+| `GOOGLE_SECRET` | Google OAuth client secret. |
+| `GOOGLE_REDIRECT_URI` | Google OAuth redirect URI. |
+| `GOOGLE_AUTHORIZED_DOMAINS` | Restrict Google sign-in to these domains. |
+| `GOOGLE_SITE_TITLE` | Label for the Google sign-in button. |
