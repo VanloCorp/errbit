@@ -25,19 +25,45 @@ def heroku_pr_review_app?
   app_name.include?("errbit-deploy-pr-")
 end
 
-puts "Creating an initial admin user:"
-puts "-- username: #{admin_username}" if Errbit::Config.user_has_username
-puts "-- email:    #{admin_email}"
-puts "-- password: #{admin_pass}"
-puts ""
-puts "Be sure to note down these credentials now!"
-puts "\nNOTE: DEMO instance, not for production use!" if heroku_pr_review_app?
-
 user = User.find_or_initialize_by(email: admin_email)
+new_user = user.new_record?
 
-user.name = "Errbit Admin"
-user.password = admin_pass
-user.password_confirmation = admin_pass
-user.username = admin_username if Errbit::Config.user_has_username
-user.admin = true
+if new_user
+  puts "Creating an initial admin user:"
+  puts "-- username: #{admin_username}" if Errbit::Config.user_has_username
+  puts "-- email:    #{admin_email}"
+  puts "-- password: #{admin_pass}"
+  puts ""
+  puts "Be sure to note down these credentials now!"
+  puts "\nNOTE: DEMO instance, not for production use!" if heroku_pr_review_app?
+
+  user.name = "Errbit Admin"
+  user.username = admin_username if Errbit::Config.user_has_username
+  user.admin = true
+  user.password = admin_pass
+  user.password_confirmation = admin_pass
+elsif ENV["ERRBIT_ADMIN_PASSWORD"].present?
+  # A generated password never overwrites the one the operator wrote down, but
+  # one supplied through the environment on a later boot is meant to apply.
+  puts "Admin user #{admin_email} already exists; resetting its password from ERRBIT_ADMIN_PASSWORD."
+  user.password = admin_pass
+  user.password_confirmation = admin_pass
+else
+  puts "Admin user #{admin_email} already exists; leaving it unchanged."
+end
+
 user.save!
+
+# Preconfigure the app(s), their API keys and notification settings from
+# ERRBIT_APPS, a JSON array of objects. Idempotent: a second run updates the
+# same app rather than creating a duplicate.
+begin
+  provisioned = Errbit::AppProvisioner.apply(ENV["ERRBIT_APPS"])
+  provisioned.each do |app|
+    key = app.api_key.to_s
+    shown = (key.length > 8) ? "#{key[0, 4]}...#{key[-4..]}" : key
+    puts "-- #{app.name}: api_key #{shown}, watchers #{app.notification_recipients.join(", ")}"
+  end
+rescue ArgumentError, JSON::ParserError => e
+  abort "ERRBIT_APPS: #{e.message}"
+end
