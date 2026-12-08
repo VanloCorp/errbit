@@ -29,6 +29,9 @@ class Notice
 
   index(created_at: 1)
   index(err_id: 1, created_at: 1, _id: 1)
+  # Set by the Airbrake history migration so a rerun copies each notice once.
+  field :airbrake_notice_id, type: String
+  index({airbrake_notice_id: 1}, {unique: true, sparse: true})
 
   before_save :sanitize
   before_destroy :problem_recache

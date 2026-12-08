@@ -30,6 +30,25 @@ RSpec.describe Errbit::AppProvisioner do
       expect(app.watchers.map(&:email)).to eq(["ops@example.com"])
     end
 
+    it "configures the webhook notification service from the environment" do
+      allow(Errbit::Config).to receive(:per_app_notify_at_notices).and_return(true)
+
+      spec = [{
+        "name" => "Vanlo",
+        "api_key" => "secret-key",
+        "notification_service" => {
+          "url" => "https://beta.vanlo.com/airbrake_events?token=whsec",
+          "notify_at_notices" => [0]
+        }
+      }].to_json
+
+      app = described_class.apply(spec).first
+
+      expect(app.notification_service).to be_a(NotificationServices::WebhookService)
+      expect(app.notification_service.api_token).to eq("https://beta.vanlo.com/airbrake_events?token=whsec")
+      expect(app.notification_service.notify_at_notices).to eq([0])
+    end
+
     it "updates the same app on a second run instead of duplicating it" do
       described_class.apply([{
         "name" => "Vanlo",
