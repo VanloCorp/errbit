@@ -10,6 +10,8 @@ RSpec.describe Errbit::AppProvisioner do
     end
 
     it "creates an app with its api key, notification settings and watchers" do
+      allow(Errbit::Config).to receive(:per_app_email_at_notices).and_return(true)
+
       spec = [{
         "name" => "Vanlo",
         "api_key" => "secret-key",

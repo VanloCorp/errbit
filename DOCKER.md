@@ -65,7 +65,7 @@ boot; an existing app is matched by `name` and updated, never duplicated.
 | `name` | The app's name in Errbit. Required; the matching key. |
 | `api_key` | The API key airbrake-ruby sends. Omit to let Errbit generate one (printed in the log). |
 | `notify_on_errs` | Whether Errbit emails watchers on a new notice. |
-| `email_at_notices` | Notice counts at which to email, e.g. `[1, 10, 100]`. |
+| `email_at_notices` | Notice counts at which to email, e.g. `[1, 10, 100]`. Used only when `ERRBIT_PER_APP_EMAIL_AT_NOTICES=true`; otherwise the global `ERRBIT_EMAIL_AT_NOTICES` applies. |
 | `watchers` | Email addresses that receive notifications for this app. |
 
 The admin account is created from `ERRBIT_ADMIN_USER`, `ERRBIT_ADMIN_EMAIL` and
