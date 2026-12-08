@@ -15,7 +15,7 @@ restart policy is touched.
 
 ```bash
 cp .env.default .env          # then fill in the secrets below
-docker compose up -d --build  # start (builds the image)
+docker compose up -d --build  # start (builds the image; .env stays out of the image)
 docker compose ps             # check both services are healthy
 docker compose logs -f errbit # follow Errbit's log
 docker compose stop           # stop both services
@@ -23,10 +23,13 @@ docker compose down           # stop and remove the containers (the data volume 
 docker compose up -d --build  # upgrade: pull the new source, then rebuild and restart
 ```
 
-Data is kept in the named volume `errbit_errbit_mongodb_data` (mounted at
-MongoDB's `/data/db`). It survives `docker compose down`, a container restart
-and a host reboot; `docker compose down -v` is what deletes it. A host reboot
-keeps Errbit up only when the Docker daemon is enabled to start on boot
+`.env.default` ships a *public* `SECRET_KEY_BASE`; replace it with a fresh one
+(`openssl rand -hex 64`) before starting, or cookies can be forged.
+
+Data is kept in the named volume `errbit_mongodb_data` (mounted at MongoDB's
+`/data/db`). It survives `docker compose down`, a container restart and a host
+reboot; `docker compose down -v` is what deletes it. A host reboot keeps Errbit
+up only when the Docker daemon is enabled to start on boot
 (`systemctl enable docker`).
 
 ## Resource caps
@@ -68,6 +71,11 @@ boot; an existing app is matched by `name` and updated, never duplicated.
 | `email_at_notices` | Notice counts at which to email, e.g. `[1, 10, 100]`. Used only when `ERRBIT_PER_APP_EMAIL_AT_NOTICES=true`; otherwise the global `ERRBIT_EMAIL_AT_NOTICES` applies. |
 | `watchers` | Email addresses that receive notifications for this app. |
 
+Provisioning is additive: watchers are added but never removed, and a key
+omitted from an entry keeps what is stored. Treat the environment as the source
+of truth for the fields you set there; editing those same fields in the UI means
+the next boot re-applies the environment.
+
 The admin account is created from `ERRBIT_ADMIN_USER`, `ERRBIT_ADMIN_EMAIL` and
 `ERRBIT_ADMIN_PASSWORD`. The password is written only when the user is created
 (or when `ERRBIT_ADMIN_PASSWORD` is set on a later boot), so a restart never
@@ -99,7 +107,7 @@ defaults. The full upstream reference is `docs/configuration.md`.
 | --- | --- |
 | `RAILS_ENV` | `production` in the container. |
 | `RAILS_LOG_LEVEL` | Log level in production (default `info`). |
-| `SECRET_KEY_BASE` | Secret for signed cookies. Required in production. |
+| `SECRET_KEY_BASE` | Secret for signed cookies. Required in production; the value shipped in `.env.default` is a public example and must be replaced with a fresh one. |
 | `RAILS_MAX_THREADS` | Puma threads (default `3`; the Errbit team suggests `2`). |
 | `WEB_CONCURRENCY` | Puma workers (only if you customize the Puma config). |
 | `PORT` | Port Puma listens on (the image serves through Thruster on `80`). |
@@ -109,7 +117,7 @@ defaults. The full upstream reference is `docs/configuration.md`.
 
 | Variable | Purpose |
 | --- | --- |
-| `MONGO_URL` | MongoDB connection URI. Also accepted as `MONGODB_URI`, `MONGOLAB_URI`, `MONGOHQ_URL` or `MONGODB_URL` (the first set wins). |
+| `MONGO_URL` | MongoDB connection URI. Also accepted as `MONGODB_URI`, `MONGOLAB_URI`, `MONGOHQ_URL` or `MONGODB_URL` (the first set wins). The compose file sets it to the bundled `mongo` service; change it there for an external MongoDB. |
 
 ### Errbit behaviour
 

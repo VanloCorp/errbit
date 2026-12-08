@@ -33,7 +33,10 @@ services:
     env_file:
       - .env
     environment:
-      MONGO_URL: ${MONGO_URL:-mongodb://mongo:27017/errbit}
+      # Set here, not interpolated: `.env` is documented to start from
+      # `.env.default`, whose MONGO_URL points at localhost. For an external
+      # MongoDB, change this value in this file.
+      MONGO_URL: mongodb://mongo:27017/errbit
     ports:
       # The only host port this project publishes. Pick a free one with
       # ERRBIT_HTTP_PORT; the Sidekiq containers are untouched.
@@ -46,4 +49,7 @@ services:
       retries: 5
 
 volumes:
+  # The explicit name keeps it as `errbit_mongodb_data` (the name the previous
+  # compose used), so an existing volume is reused rather than a new empty one.
   errbit_mongodb_data:
+    name: errbit_mongodb_data

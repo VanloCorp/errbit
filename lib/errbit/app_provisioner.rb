@@ -28,6 +28,8 @@ module Errbit
     private
 
     def provision(attrs)
+      raise ArgumentError, "each ERRBIT_APPS entry must be a JSON object" unless attrs.is_a?(Hash)
+
       name = attrs["name"].to_s
       raise ArgumentError, "every ERRBIT_APPS entry needs a name" if name.strip.empty?
 

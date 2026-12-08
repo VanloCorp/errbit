@@ -15,12 +15,13 @@ bootstrap() {
     return 0
   fi
 
-  echo "docker-entrypoint: waiting for MongoDB"
-  local attempt
-  for attempt in $(seq 1 "${ERRBIT_MONGO_WAIT_SECONDS:-60}"); do
-    if bundle exec rails runner \
-      'abort "mongo down" unless Mongoid.default_client.command(ping: 1).first["ok"] == 1' \
-      >/dev/null 2>&1; then
+  local wait_seconds="${ERRBIT_MONGO_WAIT_SECONDS:-60}"
+  local deadline=$(( $(date +%s) + wait_seconds ))
+  local output=""
+  echo "docker-entrypoint: waiting up to ${wait_seconds}s for MongoDB"
+  while [ "$(date +%s)" -lt "$deadline" ]; do
+    if output=$(bundle exec rails runner \
+      'abort "mongo down" unless Mongoid.default_client.command(ping: 1).first["ok"] == 1' 2>&1); then
       echo "docker-entrypoint: provisioning Errbit"
       bundle exec rails errbit:bootstrap
       return $?
@@ -28,7 +29,7 @@ bootstrap() {
     sleep 1
   done
 
-  echo "docker-entrypoint: MongoDB did not become reachable" >&2
+  echo "docker-entrypoint: MongoDB did not become reachable within ${wait_seconds}s: $(printf '%s' "$output" | tail -1)" >&2
   return 1
 }
 

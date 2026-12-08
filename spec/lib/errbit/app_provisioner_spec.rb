@@ -58,5 +58,10 @@ RSpec.describe Errbit::AppProvisioner do
       expect { described_class.apply([{"api_key" => "k"}].to_json) }
         .to raise_error(ArgumentError, /needs a name/)
     end
+
+    it "refuses an entry that is not an object" do
+      expect { described_class.apply([nil].to_json) }
+        .to raise_error(ArgumentError, /must be a JSON object/)
+    end
   end
 end
