@@ -15,18 +15,20 @@
           <th><%= link_for_sort t(".env"), "environment" %></th>
         <% end %>
         <th><%= link_for_sort t(".what_and_where_html"), "message" %></th>
+        <th><%= link_for_sort t(".first_seen"), "first_notice_at" %></th>
         <th><%= link_for_sort t(".latest"), "last_notice_at" %></th>
         <th class="count-header"><%= link_for_sort t(".count") %></th>
+        <th><%= t(".status") %></th>
+        <th><%= t(".actions") %></th>
         <% if any_issue_links %>
           <th>Issue</th>
         <% end %>
-        <th><%= t(".resolve") %></th>
       </tr>
     </thead>
 
     <tbody>
       <% ProblemDecorator.decorate_collection(problems).each do |problem| %>
-        <tr class="<%= problem.resolved? ? "resolved" : "unresolved" %>">
+        <tr class="<%= problem.muted? ? "muted" : (problem.resolved? ? "resolved" : "unresolved") %>">
           <td class="select narrow-as-possible">
             <div class="td-container">
               <%= check_box_tag "problems[]", problem.id, selected_problems.member?(problem.id.to_s) %>
@@ -67,45 +69,70 @@
             </div>
           </td>
 
+          <td class="first_seen">
+            <div class="td-container nowrap" title="<%= problem.first_notice_at %>">
+              <%= time_ago_in_words(problem.first_notice_at) %> <%= t(".ago") %>
+            </div>
+          </td>
+
           <td class="latest">
-            <% value = "#{time_ago_in_words(problem.last_notice_at)} #{t("problems.table.ago")}" %>
-            <div class="td-container nowrap" title="<%= value %>"><%= value %></div>
+            <div class="td-container nowrap" title="<%= problem.last_notice_at %>">
+              <%= time_ago_in_words(problem.last_notice_at) %> <%= t(".ago") %>
+            </div>
           </td>
 
           <td class="count narrow-as-possible">
             <div class="td-container">
               <%= link_to problem.notices_count, app_problem_path(problem.app, problem) %>
             </div>
-
-            <%# TODO: this if looks like wrong and should be up for one element (td in td?). %>
-            <% if any_issue_links %>
-              <td class="issue_link narrow-as-possible">
-                <% if problem.app.issue_tracker_configured? && problem.issue_link.present? && problem.issue_link != "pending" %>
-                  <%= link_to image_tag("#{problem.issue_type}_goto.png"), problem.issue_link, target: "_blank", rel: "noopener noreferrer" %>
-                <% end %>
-              </td>
-            <% end %>
           </td>
 
-          <td class="resolve narrow-as-possible">
-            <div class="td-container">
-              <% if problem.unresolved? %>
-                <%= link_to image_tag("thumbs-up.png"),
-                            resolve_app_problem_path(problem.app, problem),
-                            title: "Resolve",
-                            method: :patch,
-                            data: { confirm: problem_confirm("resolve_one") },
-                            class: "resolve" %>
+          <td class="status">
+            <div class="td-container nowrap">
+              <% if problem.muted? %>
+                <span class="chip muted"><%= t(".muted") %></span>
+              <% elsif problem.resolved? %>
+                <span class="chip resolved"><%= t(".resolved") %></span>
+              <% else %>
+                <span class="chip unresolved"><%= t(".open") %></span>
               <% end %>
             </div>
           </td>
+
+          <td class="actions narrow-as-possible">
+            <div class="td-container nowrap">
+              <% if problem.unresolved? %>
+                <%= link_to t(".resolve"), resolve_app_problem_path(problem.app, problem),
+                            method: :patch, class: "action resolve",
+                            data: { confirm: problem_confirm("resolve_one") } %>
+              <% else %>
+                <%= link_to t(".unresolve"), unresolve_app_problem_path(problem.app, problem),
+                            method: :patch, class: "action unresolve" %>
+              <% end %>
+              <% if problem.muted? %>
+                <%= link_to t(".unmute"), unmute_app_problem_path(problem.app, problem),
+                            method: :patch, class: "action unmute" %>
+              <% else %>
+                <%= link_to t(".mute"), mute_app_problem_path(problem.app, problem),
+                            method: :patch, class: "action mute" %>
+              <% end %>
+            </div>
+          </td>
+
+          <% if any_issue_links %>
+            <td class="issue_link narrow-as-possible">
+              <% if problem.app.issue_tracker_configured? && problem.issue_link.present? && problem.issue_link != "pending" %>
+                <%= link_to image_tag("#{problem.issue_type}_goto.png"), problem.issue_link, target: "_blank", rel: "noopener noreferrer" %>
+              <% end %>
+            </td>
+          <% end %>
         </tr>
       <% end %>
 
       <% if problems.none? %>
         <tr>
           <td colspan="100">
-            <em>No errs here</em>
+            <em><%= t(".no_errs_here") %></em>
           </td>
         </tr>
       <% end %>

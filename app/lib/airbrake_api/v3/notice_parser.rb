@@ -21,7 +21,8 @@ module AirbrakeApi
           server_environment: server_environment,
           api_key: params["key"].present? ? params["key"] : params["project_id"],
           notifier: context["notifier"] || params["notifier"],
-          user_attributes: user_attributes
+          user_attributes: user_attributes,
+          revision: context["revision"]
         }
       end
 
@@ -68,7 +69,8 @@ module AirbrakeApi
           "params" => params["params"],
           "url" => url,
           "component" => context["component"],
-          "action" => context["action"]
+          "action" => context["action"],
+          "context" => context
         }
       end
 

@@ -20,6 +20,7 @@ class Notice
   field :user_attributes, type: Hash
   field :framework
   field :error_class
+  field :revision, type: String
   delegate :lines, to: :backtrace, prefix: true
   delegate :problem, to: :err
 

@@ -18,6 +18,7 @@ class Problem
   field :last_notice_at, type: ActiveSupport::TimeWithZone, default: proc { Time.zone.now }
   field :resolved, type: Boolean, default: false
   field :resolved_at, type: Time
+  field :muted, type: Boolean, default: false
   field :issue_link, type: String
   field :issue_type, type: String
 
@@ -61,6 +62,8 @@ class Problem
 
   scope :resolved, -> { where(resolved: true) }
   scope :unresolved, -> { where(resolved: false) }
+  scope :muted, -> { where(muted: true) }
+  scope :unmuted, -> { where(muted: false) }
   scope :ordered, -> { order_by(:last_notice_at.desc) }
   scope :for_apps, ->(apps) { where(:app_id.in => apps.all.map(&:id)) }
 
@@ -78,6 +81,17 @@ class Problem
       all
     else
       where(resolved: false)
+    end
+  end
+
+  # The list's status filter: unresolved, resolved, muted or all.
+  # The default leaves both resolved and muted groups out.
+  def self.with_status(status)
+    case status
+    when "resolved" then resolved.unmuted
+    when "muted" then muted
+    when "all" then all
+    else unresolved.unmuted
     end
   end
 
@@ -213,6 +227,14 @@ class Problem
 
   def unresolve!
     update!(resolved: false, resolved_at: nil)
+  end
+
+  def mute!
+    update!(muted: true)
+  end
+
+  def unmute!
+    update!(muted: false)
   end
 
   def unresolved?

@@ -3,6 +3,54 @@
 require "rails_helper"
 
 RSpec.describe Problem, type: :model do
+  describe "#mute! and #unmute!" do
+    it "mutes a problem and leaves it out of the default status" do
+      problem = create(:problem)
+
+      problem.mute!
+
+      expect(problem.reload.muted?).to eq(true)
+      expect(Problem.with_status(nil)).not_to include(problem)
+    end
+
+    it "unmutes a problem back into the default status" do
+      problem = create(:problem, muted: true)
+
+      problem.unmute!
+
+      expect(problem.reload.muted?).to eq(false)
+      expect(Problem.with_status(nil)).to include(problem)
+    end
+  end
+
+  describe ".with_status" do
+    it "defaults to unresolved and unmuted groups" do
+      open_problem = create(:problem)
+      muted_problem = create(:problem, muted: true)
+      resolved_problem = create(:problem, resolved: true)
+
+      status = Problem.with_status(nil)
+
+      expect(status).to include(open_problem)
+      expect(status).not_to include(muted_problem)
+      expect(status).not_to include(resolved_problem)
+    end
+
+    it "returns muted groups under its own filter" do
+      muted_problem = create(:problem, muted: true)
+      create(:problem)
+
+      expect(Problem.with_status("muted").to_a).to eq([muted_problem])
+    end
+
+    it "returns resolved groups without muted ones under its own filter" do
+      resolved_problem = create(:problem, resolved: true)
+      create(:problem, resolved: true, muted: true)
+
+      expect(Problem.with_status("resolved").to_a).to eq([resolved_problem])
+    end
+  end
+
   context "validations" do
     it "requires an environment" do
       err = build(:problem, environment: nil)
