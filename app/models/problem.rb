@@ -76,14 +76,6 @@ class Problem
     notice ? where(id: notice.err.problem_id) : where("$text" => {"$search" => value})
   }
 
-  def self.all_else_unresolved(fetch_all)
-    if fetch_all
-      all
-    else
-      where(resolved: false)
-    end
-  end
-
   # The list's status filter: unresolved, resolved, muted or all.
   # The default leaves both resolved and muted groups out.
   def self.with_status(status)
