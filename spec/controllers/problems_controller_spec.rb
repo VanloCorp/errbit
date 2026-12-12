@@ -159,6 +159,14 @@ RSpec.describe ProblemsController, type: :controller do
       expect(controller.problems).to include(@problem_1, resolved, muted)
     end
 
+    it "keeps to open groups when the app page sends all_errs=false" do
+      create(:problem, app: @app, resolved: true)
+
+      get :search, params: {app_id: @app.id, all_errs: "false"}
+
+      expect(controller.problems).to contain_exactly(@problem_1, @problem_2)
+    end
+
     it "lets an explicit status win over all_errs" do
       resolved = create(:problem, app: @app, resolved: true)
 

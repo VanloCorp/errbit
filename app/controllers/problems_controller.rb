@@ -24,7 +24,7 @@ class ProblemsController < ApplicationController
   end
 
   expose(:all_errs) do
-    params[:all_errs]
+    ActiveModel::Type::Boolean.new.cast(params[:all_errs])
   end
 
   expose(:filter) do
@@ -43,7 +43,7 @@ class ProblemsController < ApplicationController
       .for_apps(app_scope)
       .in_env(params_environment)
       .filtered(filter)
-      .with_status(params[:status].presence || ("all" if all_errs.present?))
+      .with_status(params[:status].presence || ("all" if all_errs))
       .ordered_by(params_sort, params_order)
 
     finder = finder.search(params[:search]) if params[:search].present?
