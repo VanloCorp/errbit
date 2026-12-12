@@ -43,7 +43,7 @@ class ProblemsController < ApplicationController
       .for_apps(app_scope)
       .in_env(params_environment)
       .filtered(filter)
-      .with_status(params[:status])
+      .with_status(params[:status].presence || ("all" if all_errs.present?))
       .ordered_by(params_sort, params_order)
 
     finder = finder.search(params[:search]) if params[:search].present?
