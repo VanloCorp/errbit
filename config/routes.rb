@@ -51,6 +51,8 @@ Rails.application.routes.draw do
         get :xhr_sparkline
         patch :resolve
         patch :unresolve
+        patch :mute
+        patch :unmute
         post :create_issue
         post :close_issue
         delete :unlink_issue

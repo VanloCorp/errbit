@@ -5,8 +5,11 @@ module SortHelper
     field ||= name.underscore
     current = (params_sort == field)
     order = (current && (params_order == "asc")) ? "desc" : "asc"
-    url = request.path + "?sort=#{field}&order=#{order}"
-    url += "&all_errs=true" if all_errs
+    query = {sort: field, order: order}
+    [:status, :environment, :search, :all_errs].each do |key|
+      query[key] = params[key] if params[key].present?
+    end
+    url = request.path + "?#{query.to_query}"
     options = {}
     options[:class] = "current #{order}" if current
 

@@ -18,6 +18,7 @@ class Problem
   field :last_notice_at, type: ActiveSupport::TimeWithZone, default: proc { Time.zone.now }
   field :resolved, type: Boolean, default: false
   field :resolved_at, type: Time
+  field :muted, type: Boolean, default: false
   field :issue_link, type: String
   field :issue_type, type: String
 
@@ -61,6 +62,8 @@ class Problem
 
   scope :resolved, -> { where(resolved: true) }
   scope :unresolved, -> { where(resolved: false) }
+  scope :muted, -> { where(muted: true) }
+  scope :unmuted, -> { where(:muted.ne => true) }
   scope :ordered, -> { order_by(:last_notice_at.desc) }
   scope :for_apps, ->(apps) { where(:app_id.in => apps.all.map(&:id)) }
 
@@ -73,11 +76,14 @@ class Problem
     notice ? where(id: notice.err.problem_id) : where("$text" => {"$search" => value})
   }
 
-  def self.all_else_unresolved(fetch_all)
-    if fetch_all
-      all
-    else
-      where(resolved: false)
+  # The list's status filter: unresolved, resolved, muted or all.
+  # The default leaves both resolved and muted groups out.
+  def self.with_status(status)
+    case status
+    when "resolved" then resolved.unmuted
+    when "muted" then muted
+    when "all" then all
+    else unresolved.unmuted
     end
   end
 
@@ -215,6 +221,14 @@ class Problem
     update!(resolved: false, resolved_at: nil)
   end
 
+  def mute!
+    update!(muted: true)
+  end
+
+  def unmute!
+    update!(muted: false)
+  end
+
   def unresolved?
     !resolved?
   end
@@ -298,6 +312,8 @@ class Problem
       order_by(["message", order])
     when "last_notice_at"
       order_by(["last_notice_at", order])
+    when "first_notice_at"
+      order_by(["first_notice_at", order])
     when "count"
       order_by(["notices_count", order])
     else

@@ -108,21 +108,38 @@ en:
         sign_in: "Sign in"
   problems:
     index:
-      all_errors: "All Errors"
-      unresolved_errors: "Unresolved Errors"
-      hide_resolved: "hide resolved"
-      show_resolved: "show resolved"
+      errors: "Errors"
+    filters:
+      environment: Environment
+      all_environments: All environments
+      status: Status
+      unresolved: Open
+      resolved: Resolved
+      muted: Muted
+      all: All
+      search: Search
+      search_placeholder: "Search for issues"
+      apply: Apply
     table:
       app: App
       env: Env
       what_and_where_html: "Where &amp; What"
-      latest: Latest
+      first_seen: First seen
+      latest: Last seen
       count: Count
+      status: Status
+      actions: Actions
+      open: Open
+      resolved: Resolved
+      muted: Muted
       merge: Merge
       unmerge: Unmerge
       resolve: Resolve
-      unresolve: Unresolve
+      unresolve: Reopen
+      mute: Mute
+      unmute: Unmute
       delete: Delete
+      no_errs_here: "No errors here"
       ago: ago
     confirm:
       delete: "Permanently delete selected issues?"
@@ -135,6 +152,12 @@ en:
       search_placeholder: "Search for issues"
     resolve:
       the_error_has_been_resolved: "Great news everyone! The error has been resolved."
+    unresolve:
+      the_error_has_been_reopened: "The error has been reopened."
+    mute:
+      the_error_has_been_muted: "The error is muted and leaves the unresolved list."
+    unmute:
+      the_error_has_been_unmuted: "The error is unmuted."
     show:
       comments: Comments
       add_a_comment: Add a comment
@@ -144,6 +167,11 @@ en:
       user: User
       parameters: Parameters
       session: Session
+      context: Context
+      status: Status
+      open: Open
+      resolved: Resolved
+      muted: Muted
       ago_by: ago by
       ago_by_unknown_user: ago by [Unknown User]
       first_notice: First Notice
@@ -153,6 +181,9 @@ en:
       where: Where
       up: up
       resolve: resolve
+      unresolve: Reopen
+      mute: Mute
+      unmute: Unmute
       notice_by_id: "Notice: %{notice_id}"
     sparkline:
       graph-2-weeks: Graph (2 weeks)
@@ -299,6 +330,8 @@ en:
     update:
       success: "Updated site config"
   notices:
+    context:
+      no_context: "No context recorded."
     summary:
       message: Message
       error_class: Error Class

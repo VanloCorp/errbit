@@ -1,0 +1,29 @@
+<%# locals: (environments:, params_sort:, params_order:) %>
+
+<%= form_tag problems_path, method: :get, id: "filters", class: "filters" do %>
+  <label class="filter">
+    <span><%= t(".environment") %></span>
+    <%= select_tag :environment,
+                   options_for_select([[t(".all_environments"), ""]] + environments.map { |env| [env, env] }, params[:environment]) %>
+  </label>
+
+  <div class="filter">
+    <span><%= t(".status") %></span>
+    <span class="status-links">
+      <% [["", t(".unresolved")], ["resolved", t(".resolved")], ["muted", t(".muted")], ["all", t(".all")]].each do |value, label| %>
+        <%= link_to label, problems_path(request.query_parameters.except("page").merge(status: value)),
+                    class: ("current" if params[:status].to_s == value.to_s) %>
+      <% end %>
+    </span>
+  </div>
+
+  <label class="filter">
+    <span><%= t(".search") %></span>
+    <%= text_field_tag :search, params[:search], placeholder: t(".search_placeholder") %>
+  </label>
+
+  <%= hidden_field_tag :status, params[:status] %>
+  <%= hidden_field_tag :sort, params_sort %>
+  <%= hidden_field_tag :order, params_order %>
+  <%= submit_tag t(".apply"), class: "button" %>
+<% end %>

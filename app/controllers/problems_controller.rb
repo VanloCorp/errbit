@@ -11,6 +11,10 @@ class ProblemsController < ApplicationController
     params[:app_id] ? App.where(_id: params.expect(:app_id)) : App.all
   end
 
+  expose(:environments) do
+    Problem.for_apps(app_scope).distinct(:environment).compact.sort
+  end
+
   expose(:app) do
     AppDecorator.new(app_scope.find(params.expect(:app_id)))
   end
@@ -20,7 +24,7 @@ class ProblemsController < ApplicationController
   end
 
   expose(:all_errs) do
-    params[:all_errs]
+    ActiveModel::Type::Boolean.new.cast(params[:all_errs])
   end
 
   expose(:filter) do
@@ -39,7 +43,7 @@ class ProblemsController < ApplicationController
       .for_apps(app_scope)
       .in_env(params_environment)
       .filtered(filter)
-      .all_else_unresolved(all_errs)
+      .with_status(params[:status].presence || ("all" if all_errs))
       .ordered_by(params_sort, params_order)
 
     finder = finder.search(params[:search]) if params[:search].present?
@@ -99,6 +103,30 @@ class ProblemsController < ApplicationController
     problem.resolve!
 
     flash[:success] = t(".the_error_has_been_resolved")
+
+    redirect_back_or_to(root_path)
+  end
+
+  def unresolve
+    problem.unresolve!
+
+    flash[:success] = t(".the_error_has_been_reopened")
+
+    redirect_back_or_to(root_path)
+  end
+
+  def mute
+    problem.mute!
+
+    flash[:success] = t(".the_error_has_been_muted")
+
+    redirect_back_or_to(root_path)
+  end
+
+  def unmute
+    problem.unmute!
+
+    flash[:success] = t(".the_error_has_been_unmuted")
 
     redirect_back_or_to(root_path)
   end

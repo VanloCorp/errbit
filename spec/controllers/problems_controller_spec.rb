@@ -149,6 +149,31 @@ RSpec.describe ProblemsController, type: :controller do
 
       expect(controller.problems).to include(@problem_2)
     end
+
+    it "keeps resolved and muted groups when the app page sends all_errs" do
+      resolved = create(:problem, app: @app, resolved: true)
+      muted = create(:problem, app: @app, muted: true)
+
+      get :search, params: {app_id: @app.id, all_errs: true}
+
+      expect(controller.problems).to include(@problem_1, resolved, muted)
+    end
+
+    it "keeps to open groups when the app page sends all_errs=false" do
+      create(:problem, app: @app, resolved: true)
+
+      get :search, params: {app_id: @app.id, all_errs: "false"}
+
+      expect(controller.problems).to contain_exactly(@problem_1, @problem_2)
+    end
+
+    it "lets an explicit status win over all_errs" do
+      resolved = create(:problem, app: @app, resolved: true)
+
+      get :search, params: {app_id: @app.id, all_errs: true, status: "resolved"}
+
+      expect(controller.problems).to contain_exactly(resolved)
+    end
   end
 
   # you do not need an app id, strictly speaking, to find
