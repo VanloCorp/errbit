@@ -174,7 +174,7 @@ class App
   end
 
   def unresolved_count
-    @unresolved_count ||= problems.unresolved.count
+    @unresolved_count ||= problems.unresolved.unmuted.count
   end
 
   def problem_count
