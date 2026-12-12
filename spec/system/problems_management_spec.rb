@@ -56,6 +56,70 @@ RSpec.describe "Problem list and group page", type: :system do
     expect(page).to have_link("Unmute")
   end
 
+  it "resolves, reopens and unmutes a group from the list" do
+    problem.update!(muted: true)
+    visit "/problems?status=all"
+
+    accept_confirm { click_link "Resolve" }
+    expect(page).to have_link("Reopen")
+    expect(problem.reload.resolved?).to eq(true)
+
+    click_link "Reopen"
+    expect(page).to have_link("Unmute")
+    expect(problem.reload.resolved?).to eq(false)
+
+    click_link "Unmute"
+    expect(page).to have_link("Mute")
+    expect(problem.reload.muted?).to eq(false)
+  end
+
+  it "searches the list by text" do
+    create(:problem, app: app, message: "OtherError: nope")
+    visit "/problems"
+
+    fill_in "Search", with: "\"Too Much Bar\""
+    click_button "Apply"
+
+    expect(page).to have_content("FooError: Too Much Bar")
+    expect(page).not_to have_content("OtherError: nope")
+  end
+
+  it "resolves, reopens, mutes and unmutes a group from its page" do
+    visit "/apps/#{app.id}/problems/#{problem.id}"
+
+    accept_confirm { click_link "resolve" }
+    expect(page).to have_link("Reopen")
+    expect(problem.reload.resolved?).to eq(true)
+
+    click_link "Reopen"
+    expect(page).to have_link("resolve")
+    expect(problem.reload.resolved?).to eq(false)
+
+    click_link "Mute"
+    expect(page).to have_link("Unmute")
+    expect(problem.reload.muted?).to eq(true)
+
+    click_link "Unmute"
+    expect(page).to have_link("Mute")
+    expect(problem.reload.muted?).to eq(false)
+  end
+
+  it "steps between occurrences and switches tabs on a group's page" do
+    create(:notice, app: app, err: err, backtrace: backtrace, message: "the newer one")
+    visit "/apps/#{app.id}/problems/#{problem.id}"
+
+    click_link "Older"
+    expect(page).to have_link("Newer")
+    expect(page).to have_current_path(/notice=2/)
+
+    click_link "Newer"
+    expect(page).to have_no_link("Newer")
+
+    expect(page).to have_css("#context", visible: :hidden)
+    click_link "Context"
+    expect(page).to have_css("#context", visible: :visible)
+  end
+
   it "filters the list by environment and resolved state" do
     create(:problem, app: app, environment: "staging", message: "StagingError: boom")
 
