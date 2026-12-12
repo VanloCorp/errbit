@@ -67,6 +67,12 @@ RSpec.describe "Problem list and group page", type: :system do
     expect(page).not_to have_content("FooError: Too Much Bar")
   end
 
+  it "renders the app page with its problems" do
+    visit "/apps/#{app.id}"
+
+    expect(page).to have_css("form.search-form")
+  end
+
   it "shows every section on the group page and links the frame at the notice revision" do
     visit "/apps/#{app.id}/problems/#{problem.id}"
 

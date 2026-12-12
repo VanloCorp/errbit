@@ -63,7 +63,7 @@ class Problem
   scope :resolved, -> { where(resolved: true) }
   scope :unresolved, -> { where(resolved: false) }
   scope :muted, -> { where(muted: true) }
-  scope :unmuted, -> { where(muted: false) }
+  scope :unmuted, -> { where(:muted.ne => true) }
   scope :ordered, -> { order_by(:last_notice_at.desc) }
   scope :for_apps, ->(apps) { where(:app_id.in => apps.all.map(&:id)) }
 
@@ -320,6 +320,8 @@ class Problem
       order_by(["message", order])
     when "last_notice_at"
       order_by(["last_notice_at", order])
+    when "first_notice_at"
+      order_by(["first_notice_at", order])
     when "count"
       order_by(["notices_count", order])
     else

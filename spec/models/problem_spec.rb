@@ -49,6 +49,13 @@ RSpec.describe Problem, type: :model do
 
       expect(Problem.with_status("resolved").to_a).to eq([resolved_problem])
     end
+
+    it "matches a problem stored before the muted field existed" do
+      problem = create(:problem)
+      Problem.collection.update_one({_id: problem.id}, {"$unset" => {"muted" => ""}})
+
+      expect(Problem.unmuted.to_a).to include(problem)
+    end
   end
 
   context "validations" do

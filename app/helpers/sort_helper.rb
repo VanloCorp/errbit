@@ -6,7 +6,7 @@ module SortHelper
     current = (params_sort == field)
     order = (current && (params_order == "asc")) ? "desc" : "asc"
     query = {sort: field, order: order}
-    %i[status environment search].each do |key|
+    %i[status environment search all_errs].each do |key|
       query[key] = params[key] if params[key].present?
     end
     url = request.path + "?#{query.to_query}"
