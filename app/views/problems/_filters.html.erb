@@ -11,7 +11,7 @@
     <span><%= t(".status") %></span>
     <span class="status-links">
       <% [["", t(".unresolved")], ["resolved", t(".resolved")], ["muted", t(".muted")], ["all", t(".all")]].each do |value, label| %>
-        <%= link_to label, problems_path(request.query_parameters.merge(status: value)),
+        <%= link_to label, problems_path(request.query_parameters.except("page").merge(status: value)),
                     class: ("current" if params[:status].to_s == value.to_s) %>
       <% end %>
     </span>

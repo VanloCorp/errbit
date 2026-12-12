@@ -39,5 +39,13 @@ RSpec.describe "problems/index.html.erb", type: :view do
       expect(rendered).to have_field("Search")
       expect(view.content_for(:title)).to match "Errors"
     end
+
+    it "starts a status link at the first page and keeps the other filters" do
+      controller.request.query_string = "page=5&environment=production"
+
+      render
+
+      expect(rendered).to have_link("Muted", href: "/problems?environment=production&status=muted")
+    end
   end
 end
