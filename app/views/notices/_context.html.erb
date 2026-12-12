@@ -1,7 +1,7 @@
 <%# locals: (context:) %>
 
 <% if context.present? %>
-  <pre class="context"><%= JSON.pretty_generate(context) %></pre>
+  <pre class="context"><%= JSON.pretty_generate(unsanitized_keys(context)) %></pre>
 <% else %>
   <p class="empty"><%= t(".no_context") %></p>
 <% end %>
