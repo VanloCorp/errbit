@@ -1,4 +1,4 @@
-<%# locals: (backtrace:) %>
+<%# locals: (backtrace:, revision: nil) %>
 
 <div class="window">
   <table class="backtrace">
@@ -9,16 +9,16 @@
 
     <% backtrace.grouped_lines.each do |in_app, line_group| %>
       <% if !in_app && line_group.size > (em * 3) %>
-        <%= render partial: "notices/backtrace_line", collection: line_group[0, em], as: :line %>
-        <%= render partial: "notices/backtrace_line", collection: line_group[em, line_group.size - (em * 2)], as: :line, locals: {row_class: "toggle_external_backtrace hidden_external_backtrace"} %>
+        <%= render partial: "notices/backtrace_line", collection: line_group[0, em], as: :line, locals: {revision: revision} %>
+        <%= render partial: "notices/backtrace_line", collection: line_group[em, line_group.size - (em * 2)], as: :line, locals: {row_class: "toggle_external_backtrace hidden_external_backtrace", revision: revision} %>
         <tr>
           <td class="line backtrace_separator">
             <span>...</span>
           </td>
         </tr>
-        <%= render partial: "notices/backtrace_line", collection: line_group[em * -1, em], as: :line %>
+        <%= render partial: "notices/backtrace_line", collection: line_group[em * -1, em], as: :line, locals: {revision: revision} %>
       <% else %>
-        <%= render partial: "notices/backtrace_line", collection: line_group, as: :line %>
+        <%= render partial: "notices/backtrace_line", collection: line_group, as: :line, locals: {revision: revision} %>
       <% end %>
     <% end %>
   </table>
