@@ -17,7 +17,7 @@
 class ErrorReport
   attr_reader :api_key, :error_class, :framework, :message, :notice,
     :notifier, :problem, :problem_was_resolved, :request, :server_environment,
-    :user_attributes
+    :user_attributes, :revision
 
   def initialize(xml_or_attributes)
     @attributes = xml_or_attributes
@@ -65,6 +65,7 @@ class ErrorReport
       server_environment: server_environment,
       notifier: notifier,
       user_attributes: user_attributes,
+      revision: revision,
       framework: framework
     )
   end

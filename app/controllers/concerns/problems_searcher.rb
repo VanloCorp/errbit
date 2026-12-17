@@ -5,7 +5,7 @@ module ProblemsSearcher
 
   included do
     expose(:params_sort) do
-      if ["environment", "app", "message", "last_notice_at", "count"].member?(params[:sort])
+      if ["environment", "app", "message", "first_notice_at", "last_notice_at", "count"].member?(params[:sort])
         params[:sort]
       else
         "last_notice_at"

@@ -1,4 +1,7 @@
 .envrc
+.env
+.env.*
+!.env.default
 /.bundle
 /coverage
 /node_modules

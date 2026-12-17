@@ -79,11 +79,6 @@ pt-BR:
       new:
         sign_in: "Entrar"
   problems:
-    index:
-      all_errors: "Todos os erros"
-      unresolved_errors: "Erros não resolvidos"
-      hide_resolved: "ocultar resolvidos"
-      show_resolved: "exibir resolvidos"
     table:
       app: Aplicação
       env: Ambiente
