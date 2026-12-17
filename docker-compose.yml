@@ -37,6 +37,9 @@ services:
       # `.env.default`, whose MONGO_URL points at localhost. For an external
       # MongoDB, change this value in this file.
       MONGO_URL: mongodb://mongo:27017/errbit
+      # Webhook on a problem's first notice only (`.env.default` says every
+      # notice); a recurrence after resolve still posts. (VLO-2195)
+      ERRBIT_NOTIFY_AT_NOTICES: "[1]"
     ports:
       # The only host port this project publishes. Pick a free one with
       # ERRBIT_HTTP_PORT; the Sidekiq containers are untouched.

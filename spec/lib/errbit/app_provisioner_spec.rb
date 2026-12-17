@@ -49,6 +49,19 @@ RSpec.describe Errbit::AppProvisioner do
       expect(app.notification_service.notify_at_notices).to eq([0])
     end
 
+    it "posts the webhook on a problem's first notice when notify_at_notices is omitted" do
+      allow(Errbit::Config).to receive(:per_app_notify_at_notices).and_return(true)
+
+      spec = [{
+        "name" => "Vanlo",
+        "notification_service" => {"url" => "https://beta.vanlo.com/airbrake_events?token=whsec"}
+      }].to_json
+
+      app = described_class.apply(spec).first
+
+      expect(app.notification_service.notify_at_notices).to eq([1])
+    end
+
     it "updates the same app on a second run instead of duplicating it" do
       described_class.apply([{
         "name" => "Vanlo",
