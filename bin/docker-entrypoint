@@ -33,14 +33,26 @@ bootstrap() {
   return 1
 }
 
-# Provision only when the container starts the web server, never for a one-off
-# rake task or console.
+# Rails fills an unset SECRET_KEY_BASE from .env.default, whose value is public.
+require_secret_key_base() {
+  local public_key
+  public_key="$(sed -n 's/^SECRET_KEY_BASE=//p' .env.default 2>/dev/null)"
+  if [ -z "${SECRET_KEY_BASE:-}" ] || [ "${SECRET_KEY_BASE}" = "${public_key}" ]; then
+    echo "docker-entrypoint: SECRET_KEY_BASE is unset or the public value from .env.default; set a fresh one (openssl rand -hex 64)" >&2
+    exit 1
+  fi
+}
+
+# Check and provision only when the container starts the web server, never for
+# a one-off rake task or console.
 case "${1:-}" in
   ./bin/thrust | bin/thrust)
+    require_secret_key_base
     bootstrap
     ;;
   ./bin/rails | bin/rails)
     if [ "${2:-}" = "server" ]; then
+      require_secret_key_base
       bootstrap
     fi
     ;;

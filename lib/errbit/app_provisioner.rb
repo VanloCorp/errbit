@@ -5,7 +5,8 @@ require "json"
 module Errbit
   # Turns the ERRBIT_APPS environment variable into the apps Errbit should have,
   # so a container starts configured with no setup UI. Applied on every boot and
-  # idempotent: an app is matched by name and updated, never duplicated.
+  # idempotent: an app is matched by api_key, else by name, and updated, never
+  # duplicated, so a rename in the UI or in ERRBIT_APPS updates the same app.
   class AppProvisioner
     def self.apply(raw)
       new(raw).apply
@@ -33,8 +34,10 @@ module Errbit
       name = attrs["name"].to_s
       raise ArgumentError, "every ERRBIT_APPS entry needs a name" if name.strip.empty?
 
-      app = App.find_or_initialize_by(name: name)
-      app.api_key = attrs["api_key"] if attrs["api_key"].present?
+      api_key = attrs["api_key"].presence
+      app = (api_key && App.where(api_key: api_key).first) || App.find_or_initialize_by(name: name)
+      app.name = name
+      app.api_key = api_key if api_key
       app.notify_on_errs = attrs["notify_on_errs"] unless attrs["notify_on_errs"].nil?
       app.email_at_notices = attrs["email_at_notices"] if attrs["email_at_notices"].present?
 

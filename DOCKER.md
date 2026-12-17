@@ -15,6 +15,7 @@ restart policy is touched.
 
 ```bash
 cp .env.default .env          # then fill in the secrets below
+sed -i "s/^SECRET_KEY_BASE=.*/SECRET_KEY_BASE=$(openssl rand -hex 64)/" .env
 docker compose up -d --build  # start (builds the image; .env stays out of the image)
 docker compose ps             # check both services are healthy
 docker compose logs -f errbit # follow Errbit's log
@@ -23,8 +24,19 @@ docker compose down           # stop and remove the containers (the data volume 
 docker compose up -d --build  # upgrade: pull the new source, then rebuild and restart
 ```
 
-`.env.default` ships a *public* `SECRET_KEY_BASE`; replace it with a fresh one
-(`openssl rand -hex 64`) before starting, or cookies can be forged.
+`.env.default` ships a *public* `SECRET_KEY_BASE`; the `sed` line above replaces
+it with a fresh one. The entrypoint refuses to start the web server while
+`SECRET_KEY_BASE` is unset or still equals the value in `.env.default`.
+
+## TLS and the public hostname
+
+`ERRBIT_HTTP_PORT` serves plain HTTP and must sit behind a TLS-terminating
+reverse proxy that serves the public hostname (`ERRBIT_HOST`) for both the UI
+and notice intake. The app assumes it is behind TLS: cookies are `Secure`, so a
+browser will not keep a session over plain HTTP from anywhere but `localhost`.
+Thruster's own TLS (`THRUSTER_TLS_DOMAIN`) is not supported with this compose
+file: it redirects HTTP to port 443, which is not published, and airbrake-ruby
+does not follow redirects, so notices would be dropped.
 
 Data is kept in the named volume `errbit_mongodb_data` (mounted at MongoDB's
 `/data/db`). It survives `docker compose down`, a container restart and a host
@@ -49,7 +61,10 @@ Both are idempotent: a restart updates the same app and admin in place.
 ### `ERRBIT_APPS`
 
 A JSON array of the apps Errbit should have. Each entry is applied on every
-boot; an existing app is matched by `name` and updated, never duplicated.
+boot; an existing app is matched by `api_key` (or by `name` when no app has that
+key) and updated, never duplicated. A rename in the UI is therefore reverted to
+the entry's `name` on the next boot, and changing `name` in `.env` while keeping
+the key renames the same app.
 
 ```json
 [
@@ -65,7 +80,7 @@ boot; an existing app is matched by `name` and updated, never duplicated.
 
 | Key | Meaning |
 | --- | --- |
-| `name` | The app's name in Errbit. Required; the matching key. |
+| `name` | The app's name in Errbit. Required; the matching key when `api_key` is omitted or matches no app. |
 | `api_key` | The API key airbrake-ruby sends. Omit to let Errbit generate one (printed in the log). |
 | `notify_on_errs` | Whether Errbit emails watchers on a new notice. |
 | `email_at_notices` | Notice counts at which to email, e.g. `[1, 10, 100]`. Used only when `ERRBIT_PER_APP_EMAIL_AT_NOTICES=true`; otherwise the global `ERRBIT_EMAIL_AT_NOTICES` applies. |
@@ -77,9 +92,13 @@ of truth for the fields you set there; editing those same fields in the UI means
 the next boot re-applies the environment.
 
 The admin account is created from `ERRBIT_ADMIN_USER`, `ERRBIT_ADMIN_EMAIL` and
-`ERRBIT_ADMIN_PASSWORD`. The password is written only when the user is created
-(or when `ERRBIT_ADMIN_PASSWORD` is set on a later boot), so a restart never
-resets it.
+`ERRBIT_ADMIN_PASSWORD`. While `ERRBIT_ADMIN_PASSWORD` is set, each boot
+re-applies it: a password changed in the UI is replaced at the next restart or
+upgrade, so change it in `.env` instead (or remove the variable after the first
+boot to manage the password in the UI). The password is rewritten only when it
+differs from the stored one, so an unchanged value does not sign the admin out.
+When the variable is unset, the password is generated and printed once, at
+creation, and never reset.
 
 ## Environment variables
 
@@ -95,7 +114,7 @@ defaults. The full upstream reference is `docs/configuration.md`.
 | `ERRBIT_APPS` | JSON array of apps to provision at boot (see above). |
 | `ERRBIT_ADMIN_USER` | Initial admin username. |
 | `ERRBIT_ADMIN_EMAIL` | Initial admin email. |
-| `ERRBIT_ADMIN_PASSWORD` | Initial admin password (generated and printed when unset at creation). |
+| `ERRBIT_ADMIN_PASSWORD` | Admin password, re-applied on each boot while set (generated and printed once when unset at creation). |
 | `ERRBIT_SKIP_BOOTSTRAP` | `1` starts the server without running the bootstrap. |
 | `ERRBIT_MONGO_WAIT_SECONDS` | Seconds to wait for MongoDB before giving up (default `60`). |
 | `ERRBIT_HTTP_PORT` | Host port the UI is published on (compose only, default `8080`). |
@@ -107,11 +126,11 @@ defaults. The full upstream reference is `docs/configuration.md`.
 | --- | --- |
 | `RAILS_ENV` | `production` in the container. |
 | `RAILS_LOG_LEVEL` | Log level in production (default `info`). |
-| `SECRET_KEY_BASE` | Secret for signed cookies. Required in production; the value shipped in `.env.default` is a public example and must be replaced with a fresh one. |
+| `SECRET_KEY_BASE` | Secret for signed cookies. Required; the server refuses to start on the public value shipped in `.env.default`. |
 | `RAILS_MAX_THREADS` | Puma threads (default `3`; the Errbit team suggests `2`). |
 | `WEB_CONCURRENCY` | Puma workers (only if you customize the Puma config). |
 | `PORT` | Port Puma listens on (the image serves through Thruster on `80`). |
-| `THRUSTER_TLS_DOMAIN` | Domain Thruster requests a certificate for. |
+| `THRUSTER_TLS_DOMAIN` | Not supported with this compose file; terminate TLS in a reverse proxy (see above). |
 
 ### Database
 
@@ -163,8 +182,8 @@ defaults. The full upstream reference is `docs/configuration.md`.
 | `GITHUB_AUTHENTICATION` | Enable GitHub sign-in. |
 | `GITHUB_CLIENT_ID` | GitHub OAuth app client id. |
 | `GITHUB_SECRET` | GitHub OAuth app secret. |
-| `GITHUB_ORG_ID` | Restrict sign-in to members of a GitHub org. |
-| `GITHUB_ACCESS_SCOPE` | GitHub OAuth scopes. |
+| `GITHUB_ORG_ID` | Numeric id of the GitHub org whose members may sign in. Membership is checked on every GitHub sign-in, so leaving the org removes access; a member's first sign-in also creates their account. |
+| `GITHUB_ACCESS_SCOPE` | GitHub OAuth scopes. With `GITHUB_ORG_ID` set it must include `read:org` (e.g. `[repo,read:org,user:email]`; `repo` is what lets users create GitHub issues), or every GitHub sign-in is refused. |
 | `GITHUB_URL` | GitHub base URL. |
 | `GITHUB_API_URL` | GitHub API URL. |
 | `GITHUB_SITE_TITLE` | Label for the GitHub sign-in button. |
