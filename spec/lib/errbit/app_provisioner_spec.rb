@@ -82,6 +82,23 @@ RSpec.describe Errbit::AppProvisioner do
       expect(app.watchers.map(&:email)).to contain_exactly("a@example.com", "b@example.com")
     end
 
+    it "keeps updating an app renamed in the UI, matched by its api key" do
+      spec = [{"name" => "Vanlo", "api_key" => "stable-key", "watchers" => ["a@example.com"]}].to_json
+      described_class.apply(spec)
+      App.find_by(name: "Vanlo").update!(name: "Renamed in UI")
+
+      expect { described_class.apply(spec) }.not_to change(App, :count)
+      expect(App.find_by(api_key: "stable-key").name).to eq("Vanlo")
+    end
+
+    it "renames the app when an entry's name changes but its api key stays" do
+      described_class.apply([{"name" => "Old", "api_key" => "stable-key"}].to_json)
+
+      expect { described_class.apply([{"name" => "New", "api_key" => "stable-key"}].to_json) }
+        .not_to change(App, :count)
+      expect(App.find_by(api_key: "stable-key").name).to eq("New")
+    end
+
     it "refuses a value that is not a JSON array" do
       expect { described_class.apply("{}") }.to raise_error(ArgumentError, /JSON array/)
     end

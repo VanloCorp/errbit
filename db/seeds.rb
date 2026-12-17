@@ -42,9 +42,9 @@ if new_user
   user.admin = true
   user.password = admin_pass
   user.password_confirmation = admin_pass
-elsif ENV["ERRBIT_ADMIN_PASSWORD"].present?
-  # A generated password never overwrites the one the operator wrote down, but
-  # one supplied through the environment on a later boot is meant to apply.
+elsif ENV["ERRBIT_ADMIN_PASSWORD"].present? && !user.valid_password?(admin_pass)
+  # Re-applied on each boot while set; written only when it differs, since a new
+  # hash signs out every session of this user.
   puts "Admin user #{admin_email} already exists; resetting its password from ERRBIT_ADMIN_PASSWORD."
   user.password = admin_pass
   user.password_confirmation = admin_pass

@@ -18,7 +18,14 @@ services:
     # Memory caps, stated in DOCKER.md.
     mem_limit: 1g
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ ping: 1 }).ok"]
+      test:
+        [
+          "CMD",
+          "mongosh",
+          "--quiet",
+          "--eval",
+          "db.adminCommand({ ping: 1 }).ok",
+        ]
       interval: 10s
       timeout: 5s
       retries: 6
