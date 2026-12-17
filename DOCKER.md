@@ -73,6 +73,10 @@ the key renames the same app.
     "api_key": "the-errbit-api-key-airbrake-ruby-sends",
     "notify_on_errs": true,
     "email_at_notices": [1, 10, 100],
+    "notification_service": {
+      "url": "https://beta.vanlo.com/airbrake_events?token=the-whsec",
+      "notify_at_notices": [1]
+    },
     "watchers": ["backend@example.com"]
   }
 ]
@@ -84,12 +88,31 @@ the key renames the same app.
 | `api_key` | The API key airbrake-ruby sends. Omit to let Errbit generate one (printed in the log). |
 | `notify_on_errs` | Whether Errbit emails watchers on a new notice. |
 | `email_at_notices` | Notice counts at which to email, e.g. `[1, 10, 100]`. Used only when `ERRBIT_PER_APP_EMAIL_AT_NOTICES=true`; otherwise the global `ERRBIT_EMAIL_AT_NOTICES` applies. |
+| `notification_service` | A webhook Errbit posts to on a notice. `url` is the receiver; `notify_at_notices` defaults to `[1]`: a problem's first notice posts, and so does a recurrence after it was resolved; other repeats do not, as with Airbrake's webhook. Applied only where `ERRBIT_PER_APP_NOTIFY_AT_NOTICES=true`, else the global `ERRBIT_NOTIFY_AT_NOTICES` applies. |
 | `watchers` | Email addresses that receive notifications for this app. |
 
 Provisioning is additive: watchers are added but never removed, and a key
 omitted from an entry keeps what is stored. Treat the environment as the source
 of truth for the fields you set there; editing those same fields in the UI means
 the next boot re-applies the environment.
+
+## Copying Airbrake's history (VLO-2195)
+
+`errbit:migrate_airbrake` copies every Airbrake group and the notices its API
+still serves into the app named by `ERRBIT_APP_NAME` (default `Vanlo`). Each
+group's fingerprint is computed with Errbit's own fingerprinter, so a notice the
+backend sends afterwards joins the migrated group. The task is idempotent: a
+rerun copies only what is missing and prints groups and notices copied/skipped.
+
+```bash
+ERRBIT_APP_NAME=Vanlo \
+AIRBRAKE_API_TOKEN=the-user-token \
+AIRBRAKE_PROJECT_ID=212519 \
+bin/rails errbit:migrate_airbrake
+```
+
+`AIRBRAKE_API_URL` defaults to `https://api.airbrake.io`. Run it from a host that
+can reach the Airbrake API (the bastion, where the tracked `airbrake` skill runs).
 
 The admin account is created from `ERRBIT_ADMIN_USER`, `ERRBIT_ADMIN_EMAIL` and
 `ERRBIT_ADMIN_PASSWORD`. While `ERRBIT_ADMIN_PASSWORD` is set, each boot
@@ -161,7 +184,7 @@ defaults. The full upstream reference is `docs/configuration.md`.
 | `ERRBIT_EMAIL_FROM` | From address for notification mail. |
 | `ERRBIT_EMAIL_AT_NOTICES` | Default notice counts that trigger an email. |
 | `ERRBIT_PER_APP_EMAIL_AT_NOTICES` | Allow per-app notice counts. |
-| `ERRBIT_NOTIFY_AT_NOTICES` | Default notification threshold. |
+| `ERRBIT_NOTIFY_AT_NOTICES` | Notice counts at which the notification service (the webhook) posts; `0` means every notice. The compose file sets `[1]`, overriding `.env.default`'s `[0]`; change it there. |
 | `ERRBIT_PER_APP_NOTIFY_AT_NOTICES` | Allow per-app notification thresholds. |
 | `EMAIL_DELIVERY_METHOD` | `smtp` or `sendmail`. |
 | `SMTP_SERVER` | SMTP host. |
