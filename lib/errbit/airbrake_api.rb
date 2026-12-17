@@ -53,7 +53,7 @@ module Errbit
         error_class: primary["type"],
         message: primary["message"],
         environment: environment,
-        # Symbol keys, exactly as ErrbitApi::V3::NoticeParser writes them: the
+        # Symbol keys, exactly as ::AirbrakeApi::V3::NoticeParser writes them: the
         # backtrace fingerprint hashes the array's own string form.
         backtrace: Array(primary["backtrace"]).map do |frame|
           {method: frame["function"], file: frame["file"], number: frame["line"], column: frame["column"]}
@@ -75,6 +75,7 @@ module Errbit
           "app-version" => context["version"]
         }.compact,
         user_attributes: user_attributes(context),
+        revision: context["revision"],
         notifier: context["notifier"] || {"name" => "airbrake"},
         created_at: parse_time(raw["createdAt"])
       }
@@ -82,7 +83,7 @@ module Errbit
 
     private
 
-    # Same rule as AirbrakeApi::V3::NoticeParser#user_attributes.
+    # Same rule as ::AirbrakeApi::V3::NoticeParser#user_attributes.
     def user_attributes(context)
       user = context["user"]
       return user.is_a?(Hash) ? user : {user: user} if user

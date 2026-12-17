@@ -184,6 +184,7 @@ RSpec.describe Errbit::AirbrakeMigration do
       "&#36;!" => {"request_id" => "req-1"}, "parent_backtrace" => ["a.rb:1"], "revision" => "abc123"
     )
     expect(copied.user_attributes).to eq("id" => 7, "email" => "u@example.com")
+    expect(copied.revision).to eq("abc123")
   end
 
   it "marks a resolved Airbrake group resolved in Errbit" do

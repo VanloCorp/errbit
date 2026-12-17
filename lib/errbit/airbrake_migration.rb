@@ -131,7 +131,8 @@ module Errbit
         request: attrs[:request],
         server_environment: attrs[:server_environment],
         notifier: attrs[:notifier],
-        user_attributes: attrs[:user_attributes]
+        user_attributes: attrs[:user_attributes],
+        revision: attrs[:revision]
       )
     end
 
