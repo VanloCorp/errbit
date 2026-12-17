@@ -721,10 +721,68 @@ table.errs td.message em {
   color: #727272;
   font-size: 0.9em;
 }
-table.errs tr.resolved td > * {
+table.errs tr.resolved td > *,
+table.errs tr.muted td > * {
   opacity: 0.5;
   -moz-opacity: 0.5;
   -webkit-opacity: 0.5;
+}
+
+/* Status Chips */
+.chip {
+  display: inline-block;
+  padding: 0 0.7em;
+  color: #fff;
+  border: 1px solid transparent;
+  border-radius: 18px;
+  font-size: 0.9em;
+  font-weight: bold;
+}
+.chip.unresolved {
+  background-color: #cc0033;
+  border-color: #900;
+}
+.chip.resolved {
+  background-color: #007a0f;
+  border-color: #060;
+}
+.chip.muted {
+  background-color: #666;
+  border-color: #444;
+}
+
+/* Error List Filters */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 20px;
+}
+.filters .filter {
+  margin: 0;
+}
+.filters .filter > span:first-child {
+  display: block;
+  font-weight: bold;
+  line-height: 1.6em;
+  text-transform: uppercase;
+}
+.filters .filter input[type=text] {
+  box-sizing: border-box;
+  width: 220px;
+}
+.status-links a {
+  display: inline-block;
+  padding: 0 0.8em;
+  border: 1px solid transparent;
+  border-radius: 30px;
+  line-height: 30px;
+}
+.status-links a.current {
+  color: #444;
+  background-color: #dadada;
+  border-color: #bbb;
+  font-weight: bold;
 }
 
 /* Tally tables */
