@@ -5,6 +5,7 @@ require "rails_helper"
 class FakeMigrationHttp
   Response = Struct.new(:code, :body)
 
+  # notices: an Array served for every group, or a Hash of group id => Array.
   def initialize(groups:, notices:)
     @groups = groups
     @notices = notices
@@ -14,20 +15,21 @@ class FakeMigrationHttp
     if url.end_with?("/groups")
       Response.new(200, {"count" => @groups.size, "groups" => @groups}.to_json)
     else
-      Response.new(200, {"count" => @notices.size, "notices" => @notices}.to_json)
+      list = @notices.is_a?(Hash) ? @notices.fetch(url[%r{groups/([^/]+)/notices}, 1], []) : @notices
+      Response.new(200, {"count" => list.size, "notices" => list}.to_json)
     end
   end
 end
 
 RSpec.describe Errbit::AirbrakeMigration do
-  def notice(id, time)
+  def notice(id, time, message: "boom", line: 10)
     {
       "id" => id,
       "createdAt" => time,
       "errors" => [{
         "type" => "RuntimeError",
-        "message" => "boom",
-        "backtrace" => [{"file" => "app/x.rb", "line" => 10, "function" => "call"}]
+        "message" => message,
+        "backtrace" => [{"file" => "app/x.rb", "line" => line, "function" => "call"}]
       }],
       "context" => {
         "environment" => "production", "component" => "UsersController", "action" => "show",
@@ -90,6 +92,98 @@ RSpec.describe Errbit::AirbrakeMigration do
     err = app.find_or_create_err!(error_class: attrs[:error_class], environment: attrs[:environment], fingerprint: fingerprint)
 
     expect(err.problem).to eq(problem)
+  end
+
+  def later_err(raw)
+    attrs = api.map_notice(raw)
+    backtrace = Backtrace.find_or_create(attrs[:backtrace])
+    notice = Notice.new(
+      app: app, message: attrs[:message], error_class: attrs[:error_class], backtrace: backtrace,
+      request: attrs[:request], server_environment: attrs[:server_environment], notifier: attrs[:notifier]
+    )
+    fingerprint = app.notice_fingerprinter.generate(app.api_key, notice, backtrace)
+    app.find_or_create_err!(error_class: attrs[:error_class], environment: attrs[:environment], fingerprint: fingerprint)
+  end
+
+  context "when the group's notices differ in message and stack" do
+    let(:notices) do
+      [notice("n1", "2019-02-01T10:00:00Z"),
+        notice("n2", "2019-03-01T12:00:00Z", message: "Couldn't find User with id=7", line: 42)]
+    end
+
+    it "matches a later notice of either variant to the migrated group" do
+      migration.run
+      problem = app.problems.sole
+
+      expect(later_err(notices.first).problem).to eq(problem)
+      expect(later_err(notices.last).problem).to eq(problem)
+      expect(app.problems.count).to eq(1)
+      expect(problem.reload.notices_count).to eq(2)
+    end
+  end
+
+  context "when a group has no retained notices" do
+    let(:groups) do
+      [{
+        "id" => "old", "resolved" => false, "noticeTotalCount" => 1234,
+        "createdAt" => "2018-05-01T00:00:00Z", "lastNoticeAt" => "2019-01-15T08:00:00Z",
+        "errors" => [{"type" => "KeyError", "message" => "key not found: :x",
+                      "backtrace" => [{"file" => "app/y.rb", "line" => 3, "function" => "fetch"}]}],
+        "context" => {"environment" => "beta", "component" => "JobsController", "action" => "run"}
+      }]
+    end
+    let(:notices) { [] }
+
+    it "copies the group from its own record and counts it" do
+      result = migration.run
+
+      expect(result.groups_copied).to eq(1)
+      problem = app.problems.sole
+      expect(problem).to have_attributes(
+        airbrake_group_id: "old", error_class: "KeyError", message: "key not found: :x",
+        environment: "beta", where: "JobsController#run", notices_count: 1234
+      )
+      expect(problem.first_notice_at).to be_within(1.second).of(Time.parse("2018-05-01T00:00:00Z"))
+      expect(problem.last_notice_at).to be_within(1.second).of(Time.parse("2019-01-15T08:00:00Z"))
+    end
+
+    it "matches a later notice to it and skips it on a rerun" do
+      migration.run
+
+      expect(later_err(groups.first).problem).to eq(app.problems.sole)
+      expect(described_class.new(app: app, api: api).run.groups_skipped).to eq(1)
+      expect(app.problems.count).to eq(1)
+    end
+  end
+
+  it "keeps Airbrake's totals where the retained slice is smaller" do
+    groups.first.merge!(
+      "noticeTotalCount" => 100_000, "createdAt" => "2018-01-01T00:00:00Z", "lastNoticeAt" => "2019-03-01T12:00:00Z"
+    )
+
+    migration.run
+    problem = app.problems.sole
+
+    expect(problem.notices_count).to eq(100_000)
+    expect(problem.first_notice_at).to be_within(1.second).of(Time.parse("2018-01-01T00:00:00Z"))
+    expect(problem.last_notice_at).to be_within(1.second).of(Time.parse("2019-03-01T12:00:00Z"))
+  end
+
+  it "keeps each notice's whole context and its user" do
+    notices.each do |raw|
+      raw["context"].merge!(
+        "$!" => {"request_id" => "req-1"}, "parent_backtrace" => ["a.rb:1"], "revision" => "abc123",
+        "user" => {"id" => 7, "email" => "u@example.com"}
+      )
+    end
+
+    migration.run
+    copied = Notice.where(airbrake_notice_id: "n1").sole
+
+    expect(copied.request["context"]).to include(
+      "&#36;!" => {"request_id" => "req-1"}, "parent_backtrace" => ["a.rb:1"], "revision" => "abc123"
+    )
+    expect(copied.user_attributes).to eq("id" => 7, "email" => "u@example.com")
   end
 
   it "marks a resolved Airbrake group resolved in Errbit" do

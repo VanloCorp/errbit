@@ -64,7 +64,9 @@ module Errbit
           "params" => raw["params"],
           "url" => context["url"],
           "component" => context["component"],
-          "action" => context["action"]
+          "action" => context["action"],
+          # Whole, as the v3 parser stores it: the $! block, parent_backtrace and revision ride here.
+          "context" => context
         },
         server_environment: {
           "environment-name" => environment,
@@ -72,12 +74,26 @@ module Errbit
           "project-root" => context["rootDirectory"],
           "app-version" => context["version"]
         }.compact,
+        user_attributes: user_attributes(context),
         notifier: context["notifier"] || {"name" => "airbrake"},
         created_at: parse_time(raw["createdAt"])
       }
     end
 
     private
+
+    # Same rule as AirbrakeApi::V3::NoticeParser#user_attributes.
+    def user_attributes(context)
+      user = context["user"]
+      return user.is_a?(Hash) ? user : {user: user} if user
+
+      {
+        "id" => context["userId"],
+        "name" => context["userName"],
+        "email" => context["userEmail"],
+        "username" => context["userUsername"]
+      }.compact
+    end
 
     def each_page(path, key)
       page = 1
