@@ -18,6 +18,7 @@ RSpec.describe "site_config/index.html.erb", type: :view do
 
   it "has fields for notice fingerprinter attributes" do
     fingerprinter_fields = [
+      "airbrake_grouping",
       "error_class",
       "message",
       "backtrace_lines",

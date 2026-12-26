@@ -39,6 +39,8 @@ RSpec.describe NoticeRefingerprinter do
       end
     end
 
+    before { app.notice_fingerprinter.update!(airbrake_grouping: false) }
+
     it "has three errs with default fingerprinter" do
       described_class.run
 

@@ -8,6 +8,7 @@ RSpec.describe ProblemRecacher do
   let(:backtrace) { create(:backtrace) }
 
   before do
+    app.notice_fingerprinter.update!(airbrake_grouping: false)
     notices
 
     NoticeRefingerprinter.run

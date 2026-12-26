@@ -79,10 +79,15 @@ See [notes on deployment](docs/deployment.md)
 
 ## Notice Grouping
 
-The way Errbit arranges notices into error groups is configurable. By default,
-Errbit uses the notice's error class, error message, complete backtrace,
-component (or controller), action and environment name to generate a unique
-fingerprint for every notice. Notices with identical fingerprints appear in
+The way Errbit arranges notices into error groups is configurable. This fork
+groups the way Airbrake does unless "Group as Airbrake does" is turned off: by
+error class, error message with its data (ids, numbers, `key=value` values, JSON)
+replaced by a placeholder, the file of the top backtrace frame without its gem
+version, and environment name.
+
+With it off, the other settings apply. By default, they use the notice's error
+class, error message, complete backtrace, component (or controller), action and
+environment name to generate a unique fingerprint for every notice. Notices with identical fingerprints appear in
 the UI as different occurrences of the same error and notices with differing
 fingerprints are displayed as separate errors.
 
