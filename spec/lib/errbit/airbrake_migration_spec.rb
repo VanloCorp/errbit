@@ -22,14 +22,14 @@ class FakeMigrationHttp
 end
 
 RSpec.describe Errbit::AirbrakeMigration do
-  def notice(id, time, message: "boom", line: 10)
+  def notice(id, time, message: "boom", line: 10, file: "app/x.rb")
     {
       "id" => id,
       "createdAt" => time,
       "errors" => [{
         "type" => "RuntimeError",
         "message" => message,
-        "backtrace" => [{"file" => "app/x.rb", "line" => line, "function" => "call"}]
+        "backtrace" => [{"file" => file, "line" => line, "function" => "call"}]
       }],
       "context" => {
         "environment" => "production", "component" => "UsersController", "action" => "show",
@@ -120,6 +120,96 @@ RSpec.describe Errbit::AirbrakeMigration do
       expect(app.problems.count).to eq(1)
       expect(problem.reload.notices_count).to eq(2)
     end
+  end
+
+  context "when the group's notices differ only in ids, lines and gem versions" do
+    let(:notices) do
+      [notice("n1", "2019-02-01T10:00:00Z", message: "Order 17 not found", file: "/GEM_ROOT/gems/pg-1.5.4/lib/pg.rb"),
+        notice("n2", "2019-03-01T12:00:00Z", message: "Order 18 not found", file: "/GEM_ROOT/gems/pg-1.6.0/lib/pg.rb", line: 42)]
+    end
+
+    it "matches a later notice to the group" do
+      migration.run
+      later = notice("n3", "2019-04-01T12:00:00Z",
+        message: "Order 99 not found", file: "/GEM_ROOT/gems/pg-1.7.1/lib/pg.rb", line: 77)
+
+      later["context"]["notifier"] = {"name" => "airbrake-ruby"}
+      report = ::AirbrakeApi::V3::NoticeParser.new(later.merge("key" => app.api_key)).report
+
+      expect(report.generate_notice!.problem.airbrake_group_id).to eq("g1")
+    end
+
+    it "counts no split group" do
+      expect(migration.run.groups_split).to eq(0)
+    end
+  end
+
+  context "when the group's notices have two top files" do
+    let(:notices) do
+      [notice("n1", "2019-02-01T10:00:00Z"), notice("n2", "2019-03-01T12:00:00Z", file: "app/y.rb")]
+    end
+
+    it "prints one split group" do
+      expect(migration.run.to_s).to include("1 groups split, 0 groups sharing a fingerprint")
+    end
+
+    it "counts the split group again on a rerun" do
+      migration.run
+
+      expect(described_class.new(app: app, api: api).run.groups_split).to eq(1)
+    end
+  end
+
+  context "when two groups have one fingerprint" do
+    let(:groups) { [{"id" => "g1", "resolved" => false}, {"id" => "g2", "resolved" => true}] }
+    let(:notices) do
+      {"g1" => [notice("n1", "2019-02-01T10:00:00Z")], "g2" => [notice("n2", "2019-03-01T12:00:00Z")]}
+    end
+
+    it "copies each group to its own problem" do
+      migration.run
+
+      expect(app.problems.map { |problem| [problem.airbrake_group_id, problem.resolved, problem.notices_count] })
+        .to contain_exactly(["g1", false, 1], ["g2", true, 1])
+    end
+
+    it "counts one group that shares a fingerprint" do
+      expect(migration.run.groups_sharing).to eq(1)
+    end
+
+    it "matches a later notice to the first group" do
+      migration.run
+
+      expect(later_err(notices["g1"].first).problem.airbrake_group_id).to eq("g1")
+    end
+
+    it "skips both groups on a rerun" do
+      migration.run
+
+      expect(described_class.new(app: app, api: api).run).to have_attributes(groups_copied: 0, groups_skipped: 2)
+    end
+  end
+
+  context "when an earlier run stored other fingerprints" do
+    before do
+      app.notice_fingerprinter.update!(airbrake_grouping: false)
+      migration.run
+      app.notice_fingerprinter.update!(airbrake_grouping: true)
+    end
+
+    it "matches a later notice to the migrated group after a rerun" do
+      described_class.new(app: app, api: api).run
+
+      expect(later_err(notice("n3", "2019-04-01T12:00:00Z", line: 77)).problem).to eq(app.problems.sole)
+    end
+  end
+
+  it "adopts the problem that a live notice opened" do
+    problem = later_err(notices.first).problem
+
+    migration.run
+
+    expect(app.reload.problems.sole).to have_attributes(id: problem.id, airbrake_group_id: "g1")
   end
 
   context "when a group has no retained notices" do

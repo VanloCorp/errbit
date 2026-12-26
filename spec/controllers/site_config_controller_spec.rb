@@ -35,6 +35,14 @@ RSpec.describe SiteConfigController, type: :controller do
       expect(fingerprinter.backtrace_lines).to eq(3)
     end
 
+    it "turns Airbrake's grouping off" do
+      patch :update, params: {
+        site_config: {notice_fingerprinter_attributes: {airbrake_grouping: "0"}}
+      }
+
+      expect(SiteConfig.document.notice_fingerprinter.airbrake_grouping).to be(false)
+    end
+
     it "redirects to the index" do
       patch :update, params: {
         site_config: {

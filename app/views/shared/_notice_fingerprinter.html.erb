@@ -1,6 +1,11 @@
 <%# locals: (f:) %>
 <%= f.fields_for :notice_fingerprinter do |g| %>
   <div class="checkbox">
+    <%= g.check_box :airbrake_grouping %>
+    <%= g.label :airbrake_grouping, t(".airbrake_grouping") %>
+  </div>
+
+  <div class="checkbox">
     <%= g.check_box :error_class %>
     <%= g.label :error_class, t(".error_class") %>
   </div>

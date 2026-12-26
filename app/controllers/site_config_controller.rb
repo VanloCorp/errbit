@@ -23,6 +23,7 @@ class SiteConfigController < ApplicationController
       .require(:site_config)
       .require(:notice_fingerprinter_attributes)
       .permit(
+        :airbrake_grouping,
         :error_class,
         :message,
         :backtrace_lines,

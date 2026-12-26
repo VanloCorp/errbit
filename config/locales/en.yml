@@ -65,6 +65,7 @@ en:
       sign_out: "Sign out"
       edit_profile: "Edit profile"
     notice_fingerprinter:
+      airbrake_grouping: "Group as Airbrake does: class, message without its data, top file and environment (ignores the settings below)"
       error_class: Error Class
       message: Error Message
       backtrace_lines: Number of backtrace lines (-1 for unlimited)

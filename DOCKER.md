@@ -100,9 +100,17 @@ the next boot re-applies the environment.
 
 `errbit:migrate_airbrake` copies every Airbrake group and the notices its API
 still serves into the app named by `ERRBIT_APP_NAME` (default `Vanlo`). Each
-group's fingerprint is computed with Errbit's own fingerprinter, so a notice the
+group's fingerprint is computed with the app's own fingerprinter, so a notice the
 backend sends afterwards joins the migrated group. The task is idempotent: a
 rerun copies only what is missing and prints groups and notices copied/skipped.
+It also brings the fingerprints of already copied groups up to date.
+
+Two more counts show how close Errbit's grouping is to Airbrake's, and the log
+names the groups behind them:
+
+- **split**: groups whose retained notices have more than one fingerprint.
+- **sharing a fingerprint**: groups with a fingerprint that another problem holds.
+  A later notice with that fingerprint joins the other problem.
 
 ```bash
 ERRBIT_APP_NAME=Vanlo \
