@@ -126,6 +126,17 @@ RSpec.describe App, type: :model do
     end
   end
 
+  describe "#unresolved_count" do
+    it "counts unresolved groups that are not muted" do
+      app = create(:app)
+      create(:problem, app: app)
+      create(:problem, app: app, muted: true)
+      create(:problem, app: app, resolved: true)
+
+      expect(app.unresolved_count).to eq(1)
+    end
+  end
+
   describe "#github_url_to_file" do
     it "resolves to full path to file" do
       app = create(:app, github_repo: "errbit/errbit", repository_branch: "main")

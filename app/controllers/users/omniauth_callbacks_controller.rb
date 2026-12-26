@@ -7,12 +7,9 @@ module Users
 
       # See if the user is a member of the organization that we have access for
       # If they are, automatically create an account
-      client = Octokit::Client.new(access_token: github_token)
-      client.api_endpoint = Errbit::Config.github_api_url
-      org_ids = client.organizations.map(&:id)
-      return unless org_ids.include?(Errbit::Config.github_org_id)
+      return unless github_org_member?(github_token)
 
-      user_email = github_get_user_email(client)
+      user_email = github_get_user_email(github_client(github_token))
       if user_email.nil?
         flash[:error] = "Could not retrieve user's email from GitHub"
 
@@ -41,6 +38,10 @@ module Users
         end
         # User must have clicked 'link account' from their user page, so redirect there.
         redirect_to user_path(current_user)
+      elsif github_user && !github_org_member?(github_token)
+        flash[:error] = "#{github_site_title} login '#{github_login}' is not a member of the required organization."
+
+        redirect_to new_user_session_path
       elsif github_user
         # Store OAuth token
         update_user_with_github_attributes(github_user, github_login, github_token)
@@ -105,6 +106,25 @@ module Users
     end
 
     private
+
+    # Checked on every GitHub sign-in, so leaving the org removes access. Needs
+    # the read:org scope; a token without it counts as not a member.
+    def github_org_member?(github_token)
+      return true if Errbit::Config.github_org_id.nil?
+      return @github_org_member if defined?(@github_org_member)
+
+      org_ids = github_client(github_token).organizations.map(&:id)
+      @github_org_member = org_ids.include?(Errbit::Config.github_org_id)
+    rescue Octokit::ClientError => e
+      Rails.logger.warn "Could not read GitHub org membership (read:org scope missing?): #{e}"
+      @github_org_member = false
+    end
+
+    def github_client(github_token)
+      @github_client ||= Octokit::Client.new(access_token: github_token).tap do |client|
+        client.api_endpoint = Errbit::Config.github_api_url
+      end
+    end
 
     def update_user_with_github_attributes(user, login, token)
       user.update(

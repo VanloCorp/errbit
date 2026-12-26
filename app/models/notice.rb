@@ -20,6 +20,7 @@ class Notice
   field :user_attributes, type: Hash
   field :framework
   field :error_class
+  field :revision, type: String
   delegate :lines, to: :backtrace, prefix: true
   delegate :problem, to: :err
 
@@ -29,6 +30,9 @@ class Notice
 
   index(created_at: 1)
   index(err_id: 1, created_at: 1, _id: 1)
+  # Set by the Airbrake history migration so a rerun copies each notice once.
+  field :airbrake_notice_id, type: String
+  index({airbrake_notice_id: 1}, {unique: true, sparse: true})
 
   before_save :sanitize
   before_destroy :problem_recache

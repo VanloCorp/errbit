@@ -41,7 +41,7 @@ module Errbit
 
       payload = notice_payload(notice, app)
 
-      AirbrakeApi::V3::NoticeParser.new(payload).report.generate_notice!
+      ::AirbrakeApi::V3::NoticeParser.new(payload).report.generate_notice!
     rescue => e
       Rails.logger.error("Errbit::SelfErrorReporter failed: #{e.class} - #{e.message}")
     end

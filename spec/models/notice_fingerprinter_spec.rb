@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe NoticeFingerprinter, type: :model do
-  let(:fingerprinter) { described_class.new }
+  let(:fingerprinter) { described_class.new(airbrake_grouping: false) }
   let(:notice) { create(:notice) }
   let(:backtrace) { create(:backtrace) }
 
@@ -62,6 +62,24 @@ RSpec.describe NoticeFingerprinter, type: :model do
         f_2 = fingerprinter.generate("123", notice, backtrace_2)
 
         expect(f_1).not_to eq(f_2)
+      end
+    end
+
+    context "with Airbrake's grouping" do
+      let(:fingerprinter) { described_class.new }
+      let(:notice) { build(:notice, message: "Order 17 not found") }
+      let(:other_notice) { build(:notice, message: "Order 18 not found") }
+
+      it "ignores the message data and the frames below the top one" do
+        backtrace_1 = build(:backtrace, lines: [{file: "app/x.rb", number: 1}, {file: "app/y.rb", number: 2}])
+        backtrace_2 = build(:backtrace, lines: [{file: "app/x.rb", number: 9}])
+
+        expect(fingerprinter.generate("123", notice, backtrace_1))
+          .to eq(fingerprinter.generate("123", other_notice, backtrace_2))
+      end
+
+      it "separates two apps" do
+        expect(fingerprinter.generate("123", notice, nil)).not_to eq(fingerprinter.generate("456", notice, nil))
       end
     end
 

@@ -1,6 +1,6 @@
 <% content_for :page_title, problem.message %>
-<% content_for :title_css_class, "err_show #{"resolved" if problem.resolved?}" %>
-<% content_for :title, problem.error_class || truncate(problem.message, length: 32) %>
+<% content_for :title_css_class, "err_show #{"resolved" if problem.resolved?} #{"muted" if problem.muted?}" %>
+<% content_for :title, truncate(problem.message, length: 64) %>
 
 <% content_for :meta do %>
   <strong><%= t(".app") %>:</strong>
@@ -13,12 +13,22 @@
   <%= problem.first_notice_at.to_fs(:precise) %>
   <strong><%= t(".last_notice") %>:</strong>
   <%= problem.last_notice_at.to_fs(:precise) %>
+  <strong><%= t(".status") %>:</strong>
+  <%= problem.muted? ? t(".muted") : (problem.resolved? ? t(".resolved") : t(".open")) %>
 <% end %>
 
 <% content_for :action_bar do %>
   <% if problem.unresolved? %>
     <span><%= link_to t(".resolve"), [:resolve, app, problem], method: :patch,
       data: { confirm: problem_confirm("resolve_one") }, class: "resolve" %></span>
+  <% else %>
+    <span><%= link_to t(".unresolve"), [:unresolve, app, problem], method: :patch, class: "unresolve" %></span>
+  <% end %>
+
+  <% if problem.muted? %>
+    <span><%= link_to t(".unmute"), [:unmute, app, problem], method: :patch, class: "unmute" %></span>
+  <% else %>
+    <span><%= link_to t(".mute"), [:mute, app, problem], method: :patch, class: "mute" %></span>
   <% end %>
 
   <% if current_user.authentication_token %>
@@ -96,6 +106,7 @@
     <li><%= link_to t(".environment"), "#environment", rel: "environment", class: "button" %></li>
     <li><%= link_to t(".parameters"), "#params", rel: "params", class: "button" %></li>
     <li><%= link_to t(".session"), "#session", rel: "session", class: "button" %></li>
+    <li><%= link_to t(".context"), "#context", rel: "context", class: "button" %></li>
   </ul>
 </div>
 
@@ -107,7 +118,7 @@
 
   <div id="backtrace">
     <h3>Backtrace</h3>
-    <%= render "notices/backtrace", backtrace: @notice.backtrace %>
+    <%= render "notices/backtrace", backtrace: @notice.backtrace, revision: @notice.revision %>
   </div>
 
   <% if @notice.user_attributes.present? %>
@@ -130,5 +141,10 @@
   <div id="session">
     <h3>Session</h3>
     <%= render "notices/session", notice: @notice %>
+  </div>
+
+  <div id="context">
+    <h3><%= t(".context") %></h3>
+    <%= render "notices/context", context: @notice.request&.dig("context") %>
   </div>
 <% end %>

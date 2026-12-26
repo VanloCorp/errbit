@@ -129,6 +129,22 @@ RSpec.describe AppsController, type: :controller do
         end
       end
 
+      context "with a muted error" do
+        let!(:muted) { create(:problem, app: app, muted: true) }
+
+        before { problem }
+
+        it "leaves it out of the unresolved list" do
+          get :show, params: {id: app.id}
+          expect(controller.problems.to_a).to eq([problem])
+        end
+
+        it "keeps it under all_errs" do
+          get :show, params: {id: app.id, all_errs: true}
+          expect(controller.problems.to_a).to include(muted)
+        end
+      end
+
       context "with environment filters" do
         before do
           environments = ["production", "test", "development", "staging"]

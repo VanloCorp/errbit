@@ -78,6 +78,54 @@ RSpec.describe Users::OmniauthCallbacksController, type: :controller do
     end
   end
 
+  context "Signing in an existing GitHub user when an org is required" do
+    before do
+      Errbit::Config.github_org_id = 42
+      create(:user, github_login: "existing_user")
+      stub_env_for_github_omniauth("existing_user", "token")
+    end
+
+    after do
+      Errbit::Config.github_org_id = nil
+    end
+
+    def stub_orgs(&block)
+      client = double
+      allow(client).to receive(:api_endpoint=)
+      allow(client).to receive(:organizations, &block)
+      allow(Octokit::Client).to receive(:new) { client }
+    end
+
+    it "signs in a member of the org" do
+      stub_orgs { [OpenStruct.new(id: 42)] }
+
+      get :github
+
+      expect(request.flash[:success]).to include("Successfully authenticated")
+      expect(response).to redirect_to(root_path)
+      expect(controller.current_user).to be_present
+    end
+
+    it "refuses a user who is no longer a member of the org" do
+      stub_orgs { [OpenStruct.new(id: 43)] }
+
+      get :github
+
+      expect(request.flash[:error]).to include("not a member of the required organization")
+      expect(response).to redirect_to(new_user_session_path)
+      expect(controller.current_user).to be_nil
+    end
+
+    it "refuses when GitHub will not list the user's orgs" do
+      stub_orgs { raise Octokit::Forbidden }
+
+      get :github
+
+      expect(request.flash[:error]).to include("not a member of the required organization")
+      expect(controller.current_user).to be_nil
+    end
+  end
+
   def stub_env_for_google_omniauth(login, _ = nil)
     # This a Devise specific thing for functional tests. See https://github.com/plataformatec/devise/issues/closed#issue/608
     request.env["devise.mapping"] = Devise.mappings[:user]

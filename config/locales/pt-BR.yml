@@ -37,6 +37,7 @@ pt-BR:
       sign_out: "Sair"
       edit_profile: "Editar conta"
     notice_fingerprinter:
+      airbrake_grouping: "Agrupar como o Airbrake: classe, mensagem sem os dados, primeiro arquivo e ambiente (ignora as opções abaixo)"
       error_class: Classe do erro
       message: Mensagem de erro
       backtrace_lines: Número de linhas do 'backtrace' (-1 para ilimitado)
@@ -79,11 +80,6 @@ pt-BR:
       new:
         sign_in: "Entrar"
   problems:
-    index:
-      all_errors: "Todos os erros"
-      unresolved_errors: "Erros não resolvidos"
-      hide_resolved: "ocultar resolvidos"
-      show_resolved: "exibir resolvidos"
     table:
       app: Aplicação
       env: Ambiente

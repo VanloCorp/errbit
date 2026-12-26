@@ -34,7 +34,6 @@ RSpec.describe AirbrakeApi::V3::NoticeParser do
 
     report = described_class.new(params).report
     notice = report.generate_notice!
-
     expect(report.error_class).to eq("Error")
     expect(report.message).to eq("Error: TestError")
     expect(report.backtrace.lines.size).to eq(9)
@@ -50,6 +49,16 @@ RSpec.describe AirbrakeApi::V3::NoticeParser do
       "navigator_vendor" => "Google Inc.",
       "HTTP_USER_AGENT" => "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_9_5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/39.0.2171.99 Safari/537.36"
     )
+  end
+
+  it "stores the deployed revision and the full context on the notice" do
+    params = build_params_for("api_v3_request.json", key: app.api_key)
+    params["context"] = (params["context"] || {}).merge("revision" => "abc123")
+
+    notice = described_class.new(params).report.generate_notice!
+
+    expect(notice.revision).to eq("abc123")
+    expect(notice.request["context"]["revision"]).to eq("abc123")
   end
 
   it "parses JSON payload when api_key is missing but project_id is present" do

@@ -39,10 +39,10 @@ class BacktraceLineDecorator < Draper::Decorator
     "#{file_relative}:#{number}#{":#{column}" if column.present?}"
   end
 
-  def link_to_source_file(app, &block)
+  def link_to_source_file(app, revision: nil, &block)
     text = h.capture(&block)
 
-    link_to_in_app_source_file(app, text) || text
+    link_to_in_app_source_file(app, text, revision) || text
   end
 
   def path
@@ -59,20 +59,20 @@ class BacktraceLineDecorator < Draper::Decorator
 
   private
 
-  def link_to_in_app_source_file(app, text)
+  def link_to_in_app_source_file(app, text, revision = nil)
     return unless in_app?
 
     if file_name =~ /\.js$/
       link_to_hosted_javascript(app, text)
     else
-      link_to_repo_source_file(app, text) ||
+      link_to_repo_source_file(app, text, revision) ||
         link_to_issue_tracker_file(app, text)
     end
   end
 
-  def link_to_repo_source_file(app, text)
+  def link_to_repo_source_file(app, text, revision = nil)
     link_to_custom_backtrace_url(app, text) ||
-      link_to_github(app, text) ||
+      link_to_github(app, text, revision) ||
       link_to_bitbucket(app, text)
   end
 
@@ -82,10 +82,10 @@ class BacktraceLineDecorator < Draper::Decorator
     h.link_to(text, "#{app.asset_host}/#{file_relative}", target: "_blank", rel: "noopener noreferrer")
   end
 
-  def link_to_github(app, text = nil)
+  def link_to_github(app, text = nil, revision = nil)
     return unless app.github_repo?
 
-    href = format("%s#L%s", app.github_url_to_file(decorated_path + file_name), number)
+    href = format("%s#L%s", app.github_url_to_file(decorated_path + file_name, revision), number)
 
     h.link_to(text || file_name, href, target: "_blank", rel: "noopener noreferrer")
   end

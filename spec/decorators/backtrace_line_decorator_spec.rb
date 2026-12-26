@@ -84,5 +84,10 @@ RSpec.describe BacktraceLineDecorator, type: :decorator do
         'href="https://github.com/foo/bar/blob/main/path/to/file/ea315ea4.rb#L884">mytext</a>'
       )
     end
+
+    it "links at the notice's revision when one is given" do
+      link = backtrace_line_in_app.link_to_source_file(app, revision: "abc123") { "mytext" }
+      expect(link).to include("/blob/abc123/path/to/file/ea315ea4.rb#L884")
+    end
   end
 end
